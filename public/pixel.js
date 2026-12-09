@@ -273,225 +273,290 @@ window.PX = (function () {
     start: function () { tone(523, 0.08, 'square', 0.08, 0); tone(784, 0.08, 'square', 0.08, 0.09); tone(1046, 0.14, 'square', 0.08, 0.18); },
   };
 
-  /* ---------- people avatars: 8 women, 8 men, drawn on the same 11x11 grid ----------
-     A = hair/headwear, S = skin, D = eye, M = mouth, C = clothes, B = cap brim.
-     Each cut is a different silhouette, so the picker reads as different people. */
-  var BUST = {
-    short: [
-      '...AAAAA...',
-      '..AAAAAAA..',
-      '..ASSSSSA..',
-      '..ASDSDSA..',
-      '..ASSSSSA..',
-      '..ASSMSSA..',
-      '...SSSSS...',
-      '..CCCCCCC..',
-      '.CCCCCCCCC.',
-      '.CCCCCCCCC.',
-      '..CCCCCCC..'
-    ],
-    buzz: [
-      '...AAAAA...',
-      '..ASSSSSA..',
-      '..ASSSSSA..',
-      '..ASDSDSA..',
-      '..ASSSSSA..',
-      '..ASSMSSA..',
-      '...SSSSS...',
-      '..CCCCCCC..',
-      '.CCCCCCCCC.',
-      '.CCCCCCCCC.',
-      '..CCCCCCC..'
-    ],
-    side: [
-      '...AAAAA...',
-      '..AAAAAAA..',
-      '..AASSSSA..',
-      '..ASDSDSA..',
-      '..ASSSSSA..',
-      '..ASSMSSA..',
-      '...SSSSS...',
-      '..CCCCCCC..',
-      '.CCCCCCCCC.',
-      '.CCCCCCCCC.',
-      '..CCCCCCC..'
-    ],
-    curly: [
-      '..AAAAAAA..',
-      '.AAAAAAAAA.',
-      '.AASSSSSAA.',
-      '.AASDSDSAA.',
-      '.AASSSSSAA.',
-      '..ASSMSSA..',
-      '...SSSSS...',
-      '..CCCCCCC..',
-      '.CCCCCCCCC.',
-      '.CCCCCCCCC.',
-      '..CCCCCCC..'
-    ],
-    bun: [
-      '....AAA....',
-      '...AAAAA...',
-      '..AAAAAAA..',
-      '..ASSSSSA..',
-      '..ASDSDSA..',
-      '..ASSSSSA..',
-      '..ASSMSSA..',
-      '...SSSSS...',
-      '..CCCCCCC..',
-      '.CCCCCCCCC.',
-      '.CCCCCCCCC.'
-    ],
-    pony: [
-      '...AAAAA...',
-      '..AAAAAAA..',
-      '..ASSSSSAA.',
-      '..ASDSDSA.A',
-      '..ASSSSSA.A',
-      '..ASSMSSA..',
-      '...SSSSS...',
-      '..CCCCCCC..',
-      '.CCCCCCCCC.',
-      '.CCCCCCCCC.',
-      '..CCCCCCC..'
-    ],
-    pigtail: [
-      '...AAAAA...',
-      '..AAAAAAA..',
-      'AA.AASSSA.AA',
-      'AA.AASDSA.AA',
-      'AA.AASSSA.AA',
-      '..AASSMSSA..',
-      '...SSSSS...',
-      '..CCCCCCC..',
-      '.CCCCCCCCC.',
-      '.CCCCCCCCC.',
-      '..CCCCCCC..'
-    ],
-    long: [
-      '...AAAAA...',
-      '..AAAAAAA..',
-      '..ASSSSSA..',
-      '..ASDSDSA..',
-      '..ASSSSSA..',
-      '..ASSMSSA..',
-      '..ASSSSSA..',
-      '.AACCCCCAA.',
-      '.AACCCCCAA.',
-      '.A.CCCCC.A.',
-      '...CCCCC...'
-    ],
-    bob: [
-      '...AAAAA...',
-      '..AAAAAAA..',
-      '..ASSSSSA..',
-      '..ASDSDSA..',
-      '..ASSSSSA..',
-      '.AASSMSSAA.',
-      '.AA.SSS.AA.',
-      '..CCCCCCC..',
-      '.CCCCCCCCC.',
-      '.CCCCCCCCC.',
-      '..CCCCCCC..'
-    ],
-    scarf: [
-      '...AAAAA...',
-      '..AAAAAAA..',
-      '.AASSSSSAA.',
-      '.AASDSDSAA.',
-      '.AASSSSSAA.',
-      '.AASSMSSAA.',
-      '..ASSSSSA..',
-      '..ACCCCCA..',
-      '.AACCCCCAA.',
-      '.AA.CCC.AA.',
-      '...CCCCC...'
-    ],
-    cap: [
-      '...AAAAA...',
-      '..AAAAAAA..',
-      '..AAAAAAAAB',
-      '..ASSSSSA..',
-      '..ASDSDSA..',
-      '..ASSMSSA..',
-      '...SSSSS...',
-      '..CCCCCCC..',
-      '.CCCCCCCCC.',
-      '.CCCCCCCCC.',
-      '..CCCCCCC..'
-    ],
-    manbun: [
-      '......AAA..',
-      '...AAAAAA..',
-      '..AAAAAAA..',
-      '..ASSSSSA..',
-      '..ASDSDSA..',
-      '..ASSSSSA..',
-      '..ASSMSSA..',
-      '...SSSSS...',
-      '..CCCCCCC..',
-      '.CCCCCCCCC.',
-      '.CCCCCCCCC.'
-    ]
-  };
-
-  // hair, skin, clothes, cut, and the face details that say woman or man
-  var PEOPLE = [
-    { hair: '5', skin: '2', shirt: 'o', cut: 'long', lip: true, tag: 'f' },
-    { hair: '6', skin: '1', shirt: 'n', cut: 'bun', lip: true, tag: 'f' },
-    { hair: '8', skin: '1', shirt: 'a', cut: 'pony', lip: true, tag: 'f' },
-    { hair: '5', skin: '4', shirt: 'f', cut: 'curly', lip: true, tag: 'f' },
-    { hair: 'h', skin: '2', shirt: 'b', cut: 'scarf', lip: true, tag: 'f' },
-    { hair: '7', skin: '1', shirt: 'e', cut: 'bob', lip: true, tag: 'f' },
-    { hair: '5', skin: '4', shirt: 'g', cut: 'pigtail', lip: true, tag: 'f' },
-    { hair: '5', skin: '3', shirt: 'p', cut: 'bun', lip: true, tag: 'f' },
-    { hair: '5', skin: '2', shirt: 'b', cut: 'short', tag: 'm' },
-    { hair: '6', skin: '1', shirt: 'e', cut: 'buzz', tag: 'm' },
-    { hair: '5', skin: '4', shirt: 'f', cut: 'curly', beard: true, tag: 'm' },
-    { hair: '8', skin: '1', shirt: 'g', cut: 'side', glasses: true, tag: 'm' },
-    { hair: '5', skin: '4', shirt: 'c', cut: 'short', beard: true, tag: 'm' },
-    { hair: 'a', skin: '2', shirt: 'a', cut: 'cap', tag: 'm' },
-    { hair: '6', skin: '3', shirt: 'n', cut: 'curly', beard: true, tag: 'm' },
-    { hair: '5', skin: '2', shirt: 'p', cut: 'manbun', tag: 'm' }
+  /* ---------- animal avatars: 12 animals, each in any of 8 colours ----------
+     A = body (the player's colour), B = shade, C = highlight, D = ink,
+     W = white, K = accent (beak, nose, horn - fixed per animal). */
+  var ANIMALS = [
+    { id: 'cat', name: 'قطة', rows: [
+      '................',
+      '.....A....A.....',
+      '....ARA..ARA....',
+      '...AAAAAAAAAA...',
+      '....AAAAAAAA....',
+      '...AEEAAAAEEA...',
+      '...AEEAAAAEEA...',
+      '...AAAAAAAAAA...',
+      '.KKAAAARRAAAAKK.',
+      '....AAAAAAAA....',
+      '.....AAAAAA.....',
+      '....AAAAAAAA....',
+      '....AAAAAAAAA...',
+      '....AAAAAAAAA...',
+      '....AAAAAAAAA...',
+      '.....AAAAAAAA...'
+    ] },
+    { id: 'dog', name: 'كلب', rows: [
+      '................',
+      '................',
+      '................',
+      '...BBAAAAAABB...',
+      '...BAAAAAAAAB...',
+      '...BEEAAAAEEB...',
+      '...AEEAAAAEEA...',
+      '...BAAWKKWAAB...',
+      '...BAAWWWWAAA...',
+      '.....AAAAAAAA...',
+      '.....AAAAAAAA...',
+      '.....AAAAAA.....',
+      '.....AAAAAA.....',
+      '.....AAAAAAA....',
+      '.....A.A.A.A....',
+      '.....A.A.A.A....'
+    ] },
+    { id: 'fox', name: 'تعلب', rows: [
+      '....AA....AAA...',
+      '...ARR....RR....',
+      '...ARR....RR....',
+      '...AAAAAAA......',
+      '....AAAAAAAA....',
+      '....EEAAAAEE....',
+      '...AEEAAAAEEA...',
+      '....AAWWWWAA....',
+      '....AAWWWWAA....',
+      '......WKKW......',
+      '.....AAAAAA.....',
+      '.....AAAAAA.AA..',
+      '....AAAAAAAAAWW.',
+      '.....AAAAAAAAWW.',
+      '.....AAAAAAAAA..',
+      '.....AA..AA.....'
+    ] },
+    { id: 'bear', name: 'دب', rows: [
+      '................',
+      '...BB......BB...',
+      '...BB......BB...',
+      '.....AAAAAA.....',
+      '....AAAAAAAA....',
+      '...AAEEAAEEAA...',
+      '...AAAAAAAAAA...',
+      '...AAACKKCAAA...',
+      '...AAACCCCAAA...',
+      '....AAAAAAAA....',
+      '..AA.AAAAAA.AA..',
+      '..AAAAAAAAAAAA..',
+      '..AAAAAAAAAAAA..',
+      '....AAAAAAAA....',
+      '....AAAAAAAA....',
+      '....AAA..AAA....'
+    ] },
+    { id: 'rabbit', name: 'أرنب', rows: [
+      '....AA....AA....',
+      '....RR....RR....',
+      '....RR....RR....',
+      '....RR....RR....',
+      '....RR....RR....',
+      '....AAAAAAAA....',
+      '....AAAAAAAA....',
+      '....AEEAAEEA....',
+      '...AAAAAAAAAA...',
+      '....AAARRAAA....',
+      '....AAAWWAAA....',
+      '.....AAAAAA.....',
+      '.....AAAAAA.....',
+      '.....AAAAAA.....',
+      '.....AAAAAA.....',
+      '.....AA..AA.....'
+    ] },
+    { id: 'panda', name: 'باندا', rows: [
+      '................',
+      '...KK......KK...',
+      '...KK......KK...',
+      '.....AAAAAA.....',
+      '....KKAAAAKK....',
+      '...AKWAAAAWKA...',
+      '...AKKAAAAKKA...',
+      '...AAAWKKWAAA...',
+      '...AAAWWWWAAA...',
+      '....AAAAAAAA....',
+      '.....AWWWWA.....',
+      '....AAWWWWAA....',
+      '...AAAWWWWAAA...',
+      '....AAAAAAAA....',
+      '.....KKAAKK.....',
+      '.....KK..KK.....'
+    ] },
+    { id: 'frog', name: 'ضفدع', rows: [
+      '................',
+      '................',
+      '...WWW....WWW...',
+      '...WEW....WEW...',
+      '................',
+      '.....AAAAAA.....',
+      '...AAKAAAAKAA...',
+      '...AAAKKKKAAA...',
+      '...AAAAAAAAAA...',
+      '...AAAAAAAAAA...',
+      '...AAAAAAAAAA...',
+      '...AAAAAAAAAA...',
+      '.AA.AAAAAAAA.AA.',
+      '.AA.AAAAAAAA.AA.',
+      '....AAAAAAAA....',
+      '....AAA..AAA....'
+    ] },
+    { id: 'penguin', name: 'بطريق', rows: [
+      '................',
+      '......AAAA......',
+      '.....AAAAAA.....',
+      '.....AEAAEA.....',
+      '....AAAAAAAA....',
+      '.....AAOOAA.....',
+      '.....AAAAAA.....',
+      '....AAWWWWAA....',
+      '...OAAWWWWAAO...',
+      '...OAAWWWWAAO...',
+      '...OAAWWWWAAO...',
+      '...OAAWWWWAAO...',
+      '...AAAWWWWAAA...',
+      '....AAAAAAAA....',
+      '....AOOAAOOA....',
+      '.....OOAAOO.....'
+    ] },
+    { id: 'owl', name: 'بومة', rows: [
+      '....B......B....',
+      '....B......B....',
+      '.....AAAAAA.....',
+      '....AWAAAAWA....',
+      '...AWWWAAWWWA...',
+      '...WWEWWWWEWW...',
+      '...AWWWAAWWWA...',
+      '...AAWAOOAWAA...',
+      '...AAAAOOAAAA...',
+      '...AAAAAAAAAA...',
+      '...AAACCCCAAA...',
+      '...AAABCCBAAA...',
+      '....AACCCCAA....',
+      '.....AABAAA.....',
+      '.....OO..OO.....',
+      '.....OO..OO.....'
+    ] },
+    { id: 'gazelle', name: 'غزالة', rows: [
+      '....KK....KK....',
+      '...KK......KK...',
+      '...K........K...',
+      '..A..AAAAAA..A..',
+      '..A.AAAAAAAA.A..',
+      '...AEEAAAAEEA...',
+      '...AEEAAAAEEA...',
+      '...AAAWWWWAAA...',
+      '....AAWKKWAA....',
+      '.....AAAAAA.....',
+      '......AAAA......',
+      '....AAAAAAAA....',
+      '....AAAAAAAA....',
+      '....AAAAAAAA....',
+      '....AA....AA....',
+      '....AA....AA....'
+    ] },
+    { id: 'lion', name: 'أسد', rows: [
+      '................',
+      '......BBBB......',
+      '....BBBBBBBB....',
+      '...BBBAAAABBB...',
+      '..BBBAAAAAABBB..',
+      '..BBAEEAAEEABB..',
+      '..BBAEEAAEEABB..',
+      '.BBAAAAAAAAAABB.',
+      '..BBAACCCCAABB..',
+      '..BBAACKKCAABB..',
+      '..BBBACCCCABBB..',
+      '...BBAAAAAABBB..',
+      '....BAAAAAAAA...',
+      '.....AAAAAA.....',
+      '.....AAAAAA.....',
+      '.....AA..AA.....'
+    ] },
+    { id: 'pigeon', name: 'حمامة', rows: [
+      '................',
+      '........A.......',
+      '......AAAAA.....',
+      '......AAEAOO....',
+      '......AAAAOO....',
+      '......AAAAA.....',
+      '.....AAAAAA.....',
+      '....AAAAAAAA....',
+      '...AABBBBAAAA...',
+      '...AABBBBAAAA...',
+      '...AABBBBAABBB..',
+      '...AABBBBAABBB..',
+      '...AAAAAAAAAA...',
+      '....AAAAAAAA....',
+      '.....AOAAOA.....',
+      '......O..O......'
+    ] }
   ];
 
-  function bustRows(p) {
-    var out = BUST[p.cut].map(function (row) {
-      return row.replace(/A/g, p.hair).replace(/S/g, p.skin).replace(/B/g, p.hair)
-        .replace(/M/g, p.lip ? 'k' : 'd').replace(/C/g, p.shirt);
-    });
-    // women: lined eyes (a hair-coloured pixel at each outer corner); men: wider shoulders
-    if (p.lip) {
-      var r3 = out[3].split(''); if (r3[3] === p.skin) r3[3] = p.hair; if (r3[7] === p.skin) r3[7] = p.hair;
-      out[3] = r3.join('');
-    } else {
-      if (out[8].indexOf('C') >= 0) out[8] = 'C' + out[8].replace(/^\.+|\.+$/g, '') + 'C';
-      if (out[9].indexOf('C') >= 0) out[9] = 'C' + out[9].replace(/^\.+|\.+$/g, '') + 'C';
-    }
-    // a nose pixel in the middle of the face gives it real features
-    var r4 = out[4].split(''); if (r4[5] === p.skin) { r4[5] = 'N'; out[4] = r4.join(''); }
-    // beard: hair round the mouth and along the jaw
-    if (p.beard) {
-      var row5 = out[5].split('');
-      row5[2] = p.hair; row5[4] = p.hair; row5[6] = p.hair;
-      out[5] = row5.join('');
-      out[6] = out[6].replace(/.../, p.hair + p.hair + p.hair);
-    }
-    // glasses: a dark bar across both eyes
-    if (p.glasses) out[3] = out[3].replace(/SDSDS/, 'D' + p.skin + 'D' + p.skin + 'D');
-    return out;
+  // eight colours, so two people with the same animal still look different
+  var COLORS = ['#6B4BA8', '#2F8F9E', '#4FA46A', '#E8B33C', '#E07A3C', '#D65A4A', '#E07FB0', '#4A7BC8'];
+
+  // markings stay the same whatever colour the player picks
+  var ACCENT = { K: '#241A38', E: '#241A38', W: '#FBF3E4', O: '#E8A33C', R: '#E07FB0', D: '#2E1F4A' };
+
+  function shade(hex, k) {
+    var n = parseInt(hex.slice(1), 16);
+    var r0 = (n >> 16) & 255, g0 = (n >> 8) & 255, b0 = n & 255;
+    var f = function (v) { return Math.max(0, Math.min(255, Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)))); };
+    return '#' + ((1 << 24) + (f(r0) << 16) + (f(g0) << 8) + f(b0)).toString(16).slice(1);
   }
 
-  var AVATARS = PEOPLE.map(bustRows);
+  function parseAvatar(id) {
+    var s = String(id == null ? '' : id);
+    var parts = s.split(':');
+    var ai = -1;
+    for (var i = 0; i < ANIMALS.length; i++) if (ANIMALS[i].id === parts[0]) ai = i;
+    if (ai < 0) {
+      // legacy ids (av0, av7, ...) and free text still land on an animal and a colour
+      var h = 7;
+      for (var j = 0; j < s.length; j++) h = (h * 31 + s.charCodeAt(j)) >>> 0;
+      ai = h % ANIMALS.length;
+      return { animal: ANIMALS[ai].id, index: ai, color: (h >> 5) % COLORS.length };
+    }
+    var c = parseInt(parts[1], 10);
+    if (!(c >= 0 && c < COLORS.length)) c = 0;
+    return { animal: ANIMALS[ai].id, index: ai, color: c };
+  }
 
-  var AVATAR_IDS = AVATARS.map(function (_, i) { return 'av' + i; });
-  AVATARS.forEach(function (rows, i) { ART['av' + i] = sprite(rows); });
+  function avatarColors(color) {
+    var main = COLORS[color] || COLORS[0];
+    return { A: main, B: shade(main, -0.32), C: shade(main, 0.34), D: ACCENT.D, E: ACCENT.E, W: ACCENT.W, K: ACCENT.K, O: ACCENT.O, R: ACCENT.R };
+  }
+
+  function avatarInfo(id) {
+    var p = parseAvatar(id);
+    return { animal: p.animal, color: p.color, rows: ANIMALS[p.index].rows, colors: avatarColors(p.color) };
+  }
+
+  // the picker / list version: one svg, coloured
+  function animalArt(animalId, color) {
+    var a = null;
+    for (var i = 0; i < ANIMALS.length; i++) if (ANIMALS[i].id === animalId) a = ANIMALS[i];
+    if (!a) a = ANIMALS[0];
+    var cols = avatarColors(color);
+    var out = [];
+    a.rows.forEach(function (row, y) {
+      for (var x = 0; x < row.length; x++) {
+        var c = cols[row[x]];
+        if (c) out.push('<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + c + '"/>');
+      }
+    });
+    return '<svg class="pix" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">' + out.join('') + '</svg>';
+  }
+
+  var AVATAR_IDS = ANIMALS.map(function (a) { return a.id + ':0'; });
+  ANIMALS.forEach(function (a) { ART[a.id] = animalArt(a.id, 0); });
 
   function avatarFor(id) {
-    var s = String(id || '');
-    var h = 7;
-    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-    return ART['av' + (h % AVATARS.length)];
+    var p = parseAvatar(id);
+    return animalArt(p.animal, p.color);
   }
 
   /* ---------- background music: a short silly 8-bit loop ---------- */
@@ -569,19 +634,8 @@ window.PX = (function () {
     } catch (e) {}
   }
 
-  function avatarRowsFor(id, fallbackIndex) {
-    var i = AVATAR_IDS.indexOf(id);
-    if (i < 0) i = Math.abs(Number(fallbackIndex) || 0) % AVATARS.length;
-    return AVATARS[i];
-  }
-  function avatarCfg(id, fallbackIndex) {
-    var i = AVATAR_IDS.indexOf(id);
-    if (i < 0) i = Math.abs(Number(fallbackIndex) || 0) % PEOPLE.length;
-    return PEOPLE[i];
-  }
-
   return { art: ART, audio: audio, sprite: sprite, avatarFor: avatarFor, avatars: AVATAR_IDS,
-    pal: PAL, avatarRowsFor: avatarRowsFor, avatarCfg: avatarCfg, people: PEOPLE,
-    avatarRows: function (i) { return AVATARS[Math.abs(i | 0) % AVATARS.length]; } };
+    pal: PAL, animals: ANIMALS, colors: COLORS,
+    parseAvatar: parseAvatar, avatarInfo: avatarInfo, animalArt: animalArt };
 
 })();

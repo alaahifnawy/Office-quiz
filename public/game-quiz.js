@@ -83,22 +83,46 @@ window.GAME = (function () {
     }).join('') + '</div>';
   }
 
+  // Two choices: the animal, then the colour. Two people can pick the same
+  // animal and still look different.
   function avatarGridHtml(selected) {
-    var out = '<div class="av-grid">';
-    PX.avatars.forEach(function (id) {
-      out += '<button type="button" class="av-pick' + (id === selected ? ' on' : '') + '" data-av="' + id + '">' +
-        PX.art[id] + '</button>';
+    var cur = PX.parseAvatar(selected);
+    var out = '<div class="av-animals">';
+    PX.animals.forEach(function (a) {
+      out += '<button type="button" class="av-pick' + (a.id === cur.animal ? ' on' : '') + '" data-av="' + a.id +
+        '" title="' + esc(a.name) + '">' + PX.animalArt(a.id, cur.color) + '</button>';
+    });
+    out += '</div><div class="av-colors">';
+    PX.colors.forEach(function (c, i) {
+      out += '<button type="button" class="av-color' + (i === cur.color ? ' on' : '') + '" data-color="' + i +
+        '" style="background:' + c + '" aria-label="' + i + '"></button>';
     });
     return out + '</div>';
   }
 
   function wireAvatarGrid(root, onPick) {
+    var current = root.getAttribute('data-cur') || '';
+    var repaint = function (id) {
+      current = id;
+      root.setAttribute('data-cur', id);
+      root.innerHTML = avatarGridHtml(id);
+      wireAvatarGrid(root, onPick);
+    };
     Array.prototype.forEach.call(root.querySelectorAll('.av-pick'), function (b) {
       b.addEventListener('click', function () {
-        var id = b.getAttribute('data-av');
-        Array.prototype.forEach.call(root.querySelectorAll('.av-pick'), function (x) { x.classList.remove('on'); });
-        b.classList.add('on');
+        var cur = PX.parseAvatar(current);
+        var id = b.getAttribute('data-av') + ':' + cur.color;
         PX.audio.tap();
+        repaint(id);
+        onPick(id);
+      });
+    });
+    Array.prototype.forEach.call(root.querySelectorAll('.av-color'), function (b) {
+      b.addEventListener('click', function () {
+        var cur = PX.parseAvatar(current);
+        var id = cur.animal + ':' + b.getAttribute('data-color');
+        PX.audio.tap();
+        repaint(id);
         onPick(id);
       });
     });
@@ -534,7 +558,7 @@ window.GAME = (function () {
     function joinForm() {
       main.innerHTML =
         '<div class="card panel join-form">' +
-          '<div class="big-art">' + PX.art.ghost + '</div>' +
+          '<div class="big-art" id="bigArt">' + PX.avatarFor(avatar) + '</div>' +
           '<h2 class="h1">' + esc(t('yourName')) + '</h2>' +
           '<p class="sub">' + esc(t('joinTitle')) + ' <b>' + esc(code) + '</b></p>' +
           '<div class="av-join">' +
@@ -543,7 +567,7 @@ window.GAME = (function () {
             '<input class="input big grow" id="nameIn" dir="auto" maxlength="40" placeholder="' + esc(t('namePh')) + '">' +
           '</div>' +
           '<div class="av-hint" id="avHint">' + esc(t('tapToChange')) + '</div>' +
-          '<div class="av-wrap" id="avWrap" hidden>' + avatarGridHtml(avatar) + '</div>' +
+          '<div class="av-wrap" id="avWrap" hidden data-cur="' + esc(avatar) + '">' + avatarGridHtml(avatar) + '</div>' +
           '<div class="err" id="nameErr"></div>' +
           '<button class="btn primary block xl" id="joinBtn">' + esc(t('enter')) + '</button>' +
         '</div>';
@@ -552,11 +576,16 @@ window.GAME = (function () {
       var avWrap = document.getElementById('avWrap');
       function repaintJoinAvatar() {
         avBtn.innerHTML = PX.avatarFor(avatar);
+        var bigArt = document.getElementById('bigArt');
+        if (bigArt) bigArt.innerHTML = PX.avatarFor(avatar);
+        avWrap.setAttribute('data-cur', avatar);
         avWrap.innerHTML = avatarGridHtml(avatar);
         wireAvatarGrid(avWrap, function (id) {
           avatar = id;
           C.store.set('avatar', id);
           avBtn.innerHTML = PX.avatarFor(id);
+          var big = document.getElementById('bigArt');
+          if (big) big.innerHTML = PX.avatarFor(id);
         });
       }
       avBtn.addEventListener('click', function () {
