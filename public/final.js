@@ -4,7 +4,8 @@
 window.FINAL = (function () {
   'use strict';
 
-  var W = 320, H = 220;
+  var W = 320, H = 180;
+  var GROUND = 148;   // where the street starts; the tower and the sky are built around it
 
   var C = {
     ink: '#2E1F4A', white: '#FFFFFF', cream: '#FBF3E4', lilac: '#E7DDF7',
@@ -122,6 +123,19 @@ window.FINAL = (function () {
     return o + '</g>';
   }
 
+  // A wooden crate standing on the roof: top is the surface it rests on, so the
+  // plank edge always touches the platform under it instead of floating.
+  function crate(cx, top, w) {
+    var x = cx - w / 2, h = 8, o = '';
+    o += r(x, top, w, h, '#B98A4E');
+    o += r(x, top, w, 1, '#8A6A3A');
+    o += r(x, top + h - 1, w, 1, '#8A6A3A');
+    o += r(x + 1, top + 3, w - 2, 1, '#9E7040');
+    o += r(x + 1, top + 1, 1, h - 2, '#8A6A3A');
+    o += r(x + w - 2, top + 1, 1, h - 2, '#8A6A3A');
+    return o;
+  }
+
   // A V formation: one bird at the point, then pairs trailing back and out.
   function flock(x, y, n, dir, cls) {
     var out = '<g class="fin-flock ' + cls + '"><g transform="translate(' + x + ',' + y + ')">';
@@ -135,6 +149,10 @@ window.FINAL = (function () {
 
   /* ---------------- skyline ---------------- */
   function skyline() {
+    return '<g transform="translate(0,-28)">' + skylineArt() + '</g>';
+  }
+
+  function skylineArt() {
     var s = '';
     var base = 176;
     // pyramids on the left
@@ -179,17 +197,16 @@ window.FINAL = (function () {
   }
 
   /* ---------------- the pigeon tower ---------------- */
+  // Built from GROUND upward: brick base, three lattice tiers that touch, then the
+  // wide platform the winners stand on. PLAT is the top surface of that platform.
+  var PLAT = 92;
   function tower() {
     var s = '';
-    var tiers = [
-      { y: 145, w: 52 }, { y: 126, w: 48 }, { y: 108, w: 44 }, { y: 90, w: 40 }, { y: 74, w: 36 }
-    ];
-    // brick base with slats and a dark doorway
-    s += r(148, 176, 52, 30, C.towerBrick);
-    for (var i = 0; i < 8; i++) s += r(150 + i * 6, 178, 2, 26, C.towerBrick2);
-    s += r(166, 190, 12, 16, C.roof);
-    s += r(146, 174, 56, 3, C.towerBrick2);
-    // lattice body: vertical rails + thin horizontal perches
+    var tiers = [{ y: PLAT + 5, w: 50 }, { y: PLAT + 21, w: 46 }, { y: PLAT + 37, w: 42 }];
+    s += r(148, GROUND, 52, 28, C.towerBrick);
+    for (var i = 0; i < 8; i++) s += r(150 + i * 6, GROUND + 2, 2, 24, C.towerBrick2);
+    s += r(166, GROUND + 14, 12, 14, C.roof);
+    s += r(146, GROUND - 3, 56, 3, C.towerBrick2);
     tiers.forEach(function (t, i) {
       var x0 = 174 - t.w / 2;
       s += r(x0, t.y, 2, 16, C.towerWood);
@@ -197,21 +214,13 @@ window.FINAL = (function () {
       for (var k = 0; k < 4; k++) {
         s += r(x0 - 2, t.y + k * 5, t.w + 4, 1, k % 2 ? C.towerWood2 : C.towerWood);
       }
-      if (i < tiers.length - 1) {
-        s += r(x0 - 1, t.y + 16, t.w + 2, 2, C.towerWood2);
-      }
+      if (i < tiers.length - 1) s += r(x0 - 1, t.y + 15, t.w + 2, 2, C.towerWood2);
     });
-    // top platform
-    s += r(132, 66, 76, 5, C.towerWood) + r(132, 66, 76, 1, C.towerWood2) + r(132, 70, 76, 2, C.towerWood2);
-    // crate for first place
-    s += r(161, 50, 18, 8, '#B98A4E') + r(161, 50, 18, 1, '#8A6A3A') + r(161, 56, 18, 2, '#8A6A3A') +
-      r(169, 51, 1, 5, '#8A6A3A');
-    // perched pigeons on the ledges
-    s += perchPigeon(152, 141) + perchPigeon(170, 142) + perchPigeon(186, 141);
-    s += perchPigeon(156, 122) + perchPigeon(182, 123);
-    s += perchPigeon(160, 104) + perchPigeon(184, 105);
-    s += perchPigeon(166, 86) + perchPigeon(180, 87);
-    s += perchPigeon(148, 62) + perchPigeon(196, 62);
+    s += r(126, PLAT, 96, 5, C.towerWood) + r(126, PLAT, 96, 1, C.towerWood2) + r(126, PLAT + 4, 96, 2, C.towerWood2);
+    s += r(129, PLAT + 5, 4, 4, C.towerWood2) + r(215, PLAT + 5, 4, 4, C.towerWood2);
+    s += perchPigeon(152, tiers[2].y + 2) + perchPigeon(170, tiers[2].y + 3) + perchPigeon(186, tiers[2].y + 2);
+    s += perchPigeon(156, tiers[1].y + 2) + perchPigeon(182, tiers[1].y + 3);
+    s += perchPigeon(160, tiers[0].y + 2) + perchPigeon(184, tiers[0].y + 3);
     return s;
   }
 
@@ -232,48 +241,66 @@ window.FINAL = (function () {
 
   function scene(state, host) {
     var players = (state.leaderboard || []).slice(0, 3);
-    var s = '<svg class="fin-svg" viewBox="0 0 ' + W + ' ' + H + '" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">';
+    var asp = 1.6;
+    try { asp = ((window.innerWidth || 320) / (window.innerHeight || 200)) || 1.6; } catch (e) {}
+    var vb = { x: 0, y: 0, w: W, h: H };
+    if (asp < 1.2) {                 // portrait phone: keep the stage centred, add sky and street
+      var vw2 = 150, vh2 = Math.round(vw2 / asp);
+      vb.x = 174 - vw2 / 2; vb.w = vw2;
+      vb.h = vh2; vb.y = GROUND - Math.round(vh2 * 0.62);
+    }
+    var s = '<svg class="fin-svg" viewBox="' + vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h +
+      '" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">';
     s += '<g class="fin-cam" id="finCam">';
-    // banded sky
-    var bands = C.sky.length, bh = 178 / bands;
+    // fill whatever the taller viewBox added above the sky and below the street
+    if (vb.y < 0) s += r(vb.x - 8, vb.y, vb.w + 16, -vb.y + 2, C.sky[0]);
+    if (vb.y + vb.h > H) s += r(vb.x - 8, H - 2, vb.w + 16, vb.y + vb.h - H + 8, '#1F1440');
+    // banded sky: most of the frame
+    var bands = C.sky.length, bh = GROUND / bands;
     for (var i = 0; i < bands; i++) s += r(0, Math.round(i * bh), W, Math.ceil(bh) + 1, C.sky[i]);
     // stars up top
-    var stars = [[24, 12], [58, 26], [96, 10], [140, 20], [188, 14], [232, 24], [268, 12], [300, 30], [112, 34], [204, 36]];
+    var stars = [[24, 8], [58, 18], [96, 6], [140, 14], [188, 9], [232, 17], [268, 7], [300, 22], [112, 26], [204, 28]];
     stars.forEach(function (p, k) { if (k % 3 !== 2) s += r(p[0], p[1], 1, 1, C.star); });
-    // flat pixel clouds
-    s += r(6, 40, 36, 4, C.cloudB) + r(14, 36, 22, 4, C.cloudA) + r(36, 38, 14, 3, C.cloudA);
-    s += r(246, 30, 44, 4, C.cloudA) + r(256, 26, 24, 4, C.cloudC) + r(280, 28, 14, 3, C.cloudB);
-    s += r(108, 22, 28, 3, C.cloudC) + r(116, 19, 16, 3, C.cloudA);
+    // flat pixel clouds, spread through the open sky
+    s += r(6, 32, 36, 4, C.cloudB) + r(14, 28, 22, 4, C.cloudA) + r(36, 30, 14, 3, C.cloudA);
+    s += r(246, 22, 44, 4, C.cloudA) + r(256, 18, 24, 4, C.cloudC) + r(280, 20, 14, 3, C.cloudB);
+    s += r(108, 16, 28, 3, C.cloudC) + r(116, 13, 16, 3, C.cloudA);
+    s += r(40, 56, 30, 3, C.cloudB) + r(52, 53, 16, 3, C.cloudA);
     // low sun glow near the horizon
-    s += r(60, 150, 40, 4, C.sun, ' opacity="0.25"') + r(70, 148, 20, 3, C.sun, ' opacity="0.35"');
+    s += r(60, GROUND - 24, 40, 4, C.sun, ' opacity="0.25"') + r(70, GROUND - 26, 20, 3, C.sun, ' opacity="0.35"');
     // city
     s += skyline();
     // street
-    s += r(0, 176, W, H - 176, '#1F1440') + r(0, 176, W, 2, '#3A2A66');
+    s += r(0, GROUND, W, H - GROUND, '#1F1440') + r(0, GROUND, W, 2, '#3A2A66');
     // tower
     s += tower();
     // laundry lines across the lower frame
-    s += laundry(150, 2, 130, 3);
-    s += laundry(158, 198, 318, 5);
+    s += laundry(122, 2, 130, 3);
+    s += laundry(130, 198, 318, 5);
     // railing across the bottom
-    for (var px = 0; px < W; px += 8) s += r(px, 196, 2, 22, '#241645');
-    s += r(0, 196, W, 2, '#3A2A66') + r(0, 206, W, 2, '#3A2A66');
-    // the top three, big enough to read: 16x20 each
-    var slots = [{ cx: 170, feet: 50 }, { cx: 142, feet: 66 }, { cx: 198, feet: 66 }];
-    var cardW = (host && host.getBoundingClientRect ? host.getBoundingClientRect().width : 640) || 640;
-    var compact = cardW < 480;
-    var fs = compact ? 11.5 : 10;
-    var ph = compact ? 16 : 14;
+    for (var px = 0; px < W; px += 8) s += r(px, GROUND + 20, 2, 22, '#241645');
+    s += r(0, GROUND + 20, W, 2, '#3A2A66') + r(0, GROUND + 30, W, 2, '#3A2A66');
+    // the top three, small enough that the tower and the sky own the frame.
+    // Each winner stands on a crate that rests on the platform at y=66; first
+    // place is up on two crates, so his feet are 8 higher than the others.
+    var slots = [
+      { cx: 174, feet: PLAT - 16, crates: 2 },   // 1st, centre, up on two crates
+      { cx: 202, feet: PLAT - 8, crates: 1 },    // 2nd, right
+      { cx: 146, feet: PLAT - 8, crates: 1 }     // 3rd, left
+    ];
+    var HS = 2;                            // sprite scale: 16x20 on the roof
+    var fs = 6.5, ph = 9;
     players.forEach(function (p, i) {
       var slot = slots[i];
       if (!slot) return;
-      var hx = slot.cx - 12, hy = slot.feet - 30;
+      for (var c = 0; c < slot.crates; c++) s += crate(slot.cx, PLAT - 8 * (c + 1), 14);
+      var hx = slot.cx - 8, hy = slot.feet - 20;
       var label = String(p.name || '');
-      var pw = Math.max(compact ? 30 : 26, Math.round(label.length * fs * 0.56) + 12);
-      var py = Math.max(0, hy - ph - 5);   // plate floats above the head, never over a face
-      s += '<g class="fin-player emote' + (i + 1) + '">' + human(hx, hy, (p && p.name) || ('p' + i), 3) + '</g>';
-      s += '<g class="fin-tag"><rect class="fin-plate" x="' + (slot.cx - pw / 2) + '" y="' + py + '" width="' + pw + '" height="' + ph + '" rx="3"/>' +
-        '<text class="fin-name" style="font-size:' + fs + 'px" x="' + slot.cx + '" y="' + (py + ph - 4) + '" text-anchor="middle">' + escapeXml(label) + '</text></g>';
+      var pw = Math.max(22, Math.round(label.length * fs * 0.58) + 10);
+      var py = Math.max(vb.y + 1, hy - ph - 5);   // plate floats above the head, never over a face
+      s += '<g class="fin-player emote' + (i + 1) + '">' + human(hx, hy, (p && p.name) || ('p' + i), HS) + '</g>';
+      s += '<g class="fin-tag"><rect class="fin-plate" x="' + (slot.cx - pw / 2) + '" y="' + py + '" width="' + pw + '" height="' + ph + '" rx="2"/>' +
+        '<text class="fin-name" style="font-size:' + fs + 'px" x="' + slot.cx + '" y="' + (py + ph - 2.5) + '" text-anchor="middle">' + escapeXml(label) + '</text></g>';
     });
     // pigeon-poop gag: a bird flies in, drops on third place's head, the splash
     // shows, and the white blob stays on his head for the rest of the scene
@@ -284,7 +311,7 @@ window.FINAL = (function () {
     s += '<g class="fin-poop2" id="finPoop2" style="display:none">' +
       r(0, 0, 6, 4, C.white) + r(1, 4, 4, 1, C.white) + r(2, 5, 2, 1, C.white) + '</g>';
     // pigeon flocks
-    s += flock(70, 30, 7, 1, 'f1') + flock(210, 52, 5, -1, 'f2') + flock(120, 74, 4, 1, 'f3');
+    s += flock(70, 26, 7, 1, 'f1') + flock(210, 44, 5, -1, 'f2') + flock(120, 60, 4, 1, 'f3');
     s += '</g></svg>';
     return s;
   }
@@ -360,7 +387,7 @@ window.FINAL = (function () {
     var t = (Date.now() - gagStart) / 1000;
     var k = Math.max(0, Math.min(1, (t - 0.2) / 2.8));
     k = k * k * (3 - 2 * k);
-    var sc = 1 + 0.55 * k, fx = 174, fy = 0;
+    var sc = 1 + 0.10 * k, fx = 174, fy = PLAT + 12;
     groups.cam.setAttribute('transform',
       'translate(' + (fx - fx * sc).toFixed(2) + ',' + (fy - fy * sc).toFixed(2) + ') scale(' + sc.toFixed(3) + ')');
   }
@@ -376,22 +403,23 @@ window.FINAL = (function () {
     var show = function (el, on) { if (el) el.style.display = on ? '' : 'none'; };
     var at = function (el, x, y) { if (el) el.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')'); };
     // bird
+    var TX = 146, TY = PLAT - 28;   // third place: centre x, top of his head
     if (t < 0.4 || t > 4.8) { show(g.flyer, false); }
     else {
       show(g.flyer, true);
       var x, y;
-      if (t < 1.9) { var u = ease((t - 0.4) / 1.5); x = 352 - (352 - 198) * u; y = 4 + 10 * u; }
-      else if (t < 3.3) { x = 198; y = 14 + Math.sin(t * 7) * 1.2; }
-      else { var v = ease((t - 3.3) / 1.5); x = 198 - 190 * v; y = 14 - 12 * v; }
+      if (t < 1.9) { var u = ease((t - 0.4) / 1.5); x = 352 - (352 - TX) * u; y = 4 + 10 * u; }
+      else if (t < 3.3) { x = TX; y = 14 + Math.sin(t * 7) * 1.2; }
+      else { var v = ease((t - 3.3) / 1.5); x = TX + 190 * v; y = 14 - 12 * v; }
       at(g.flyer, x, y);
     }
     // drop, splash, and the blob that stays
-    if (t >= 2.4 && t < 2.95) { var f = (t - 2.4) / 0.55; show(g.drop, true); at(g.drop, 196, 18 + 13 * f); }
+    if (t >= 2.4 && t < 2.95) { var f = (t - 2.4) / 0.55; show(g.drop, true); at(g.drop, TX - 1, 18 + (TY - 20) * f); }
     else show(g.drop, false);
     var hit = t >= 2.9;
     show(g.splat2, hit && t < 3.9);
     show(g.poop2, hit);
-    if (hit) { at(g.splat2, 196, 31); at(g.poop2, 193, 32); }
+    if (hit) { at(g.splat2, TX, TY); at(g.poop2, TX - 3, TY - 4); }
   }
 
   function startLoop(host) {

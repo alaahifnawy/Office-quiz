@@ -38,6 +38,7 @@ input,textarea{font:inherit;color:inherit}
 
 /* ---------- chrome ---------- */
 .topbar{
+  position:relative;z-index:20;
   display:flex;align-items:center;gap:8px;flex-wrap:nowrap;
   background:var(--paper);border:4px solid var(--ink);box-shadow:var(--sh-sm);
   padding:8px 10px;margin-bottom:16px;
@@ -277,9 +278,30 @@ textarea.input{resize:vertical;min-height:64px}
 .join-form #joinBtn{margin-top:14px}
 
 /* ---------- final winners scene ---------- */
-.fin-card{padding:8px!important;overflow:hidden}
-.fin-wrap{position:relative;border:4px solid var(--ink);background:#F5C173;line-height:0;box-shadow:var(--sh-sm)}
-.fin-svg{display:block;width:100%;height:auto;image-rendering:pixelated}
+/* the celebration fills the screen; the leaderboard floats over the scene */
+.fin-stage{position:fixed;inset:0;z-index:5;overflow:hidden;background:#2B1E52}
+.fin-host{position:absolute;inset:0;line-height:0}
+.fin-wrap{position:absolute;inset:0;line-height:0}
+.fin-svg{display:block;width:100%;height:100%;image-rendering:pixelated}
+.fin-hud{position:absolute;inset:0;padding:14px;display:flex;align-items:flex-end;justify-content:flex-start;pointer-events:none}
+.fin-hud.col{flex-direction:column;align-items:stretch;justify-content:space-between;gap:12px;padding-top:96px}
+.fin-float{
+  pointer-events:auto;max-width:340px;padding:10px 12px;
+  background:rgba(255,252,244,.94);border:4px solid var(--ink);box-shadow:var(--sh-sm);
+}
+.fin-hud.col .fin-float{align-self:center}
+.fin-float .h1{font-size:18px}
+.fin-float .lb{margin:4px 0 8px}
+.fin-float .lb li{padding:5px 2px;border-bottom-width:2px}
+@media (max-width:600px){
+  .fin-hud{align-items:flex-end;justify-content:center;padding:10px}
+  .fin-float{max-width:100%;padding:8px 10px;border-width:3px}
+  .fin-float .h1{font-size:15px}
+  .fin-float .lb li{padding:4px 2px;font-size:14px;gap:7px}
+  .fin-float .lb .rank{width:20px;height:20px;font-size:12px}
+  .fin-float .btn{min-height:42px;font-size:14px;border-width:3px}
+  .fin-float .sub{font-size:13px;margin:2px 0 0}
+}
 .fin-name{font-family:inherit;font-size:12px;font-weight:800;fill:#2E1F4A;stroke:none;letter-spacing:.4px;direction:rtl}
 .fin-plate{fill:#FBF3E4;stroke:#2E1F4A;stroke-width:1.2}
 @keyframes finFly{0%{transform:translate(-30px,0)}100%{transform:translate(340px,-6px)}}
@@ -343,9 +365,4 @@ textarea.input{resize:vertical;min-height:64px}
   .voter{font-size:11px;padding:0 5px}
 }
 
-/* keep the end scene and the leaderboard both on a laptop screen */
-@media (min-width:820px){
-  .fin-card{display:flex;justify-content:center}
-  .fin-wrap{width:calc(min(58vh,560px) * 1.4545);max-width:100%;margin:0 auto}
-  .fin-svg{width:100%;height:auto}
-}
+

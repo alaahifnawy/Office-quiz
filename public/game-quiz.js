@@ -491,16 +491,20 @@ window.GAME = (function () {
       endSig = sig;
       if (window.FINAL) FINAL.stop();
       main.innerHTML =
-        '<div class="card panel fin-card"><div id="finScene" class="fin-host"></div></div>' +
-        '<div class="card panel center">' +
-          '<h2 class="h1">' + esc(t('leaderboard')) + '</h2>' +
-          (lb.length ? '<ul class="lb">' + lb.map(function (p, i) {
-            return '<li' + (i === 0 ? ' class="first"' : '') + '><span class="rank">' + (i + 1) + '</span>' +
-              PX.avatarFor(p.avatar || p.name) +
-              '<span class="name" dir="auto">' + esc(p.name) + '</span>' +
-              '<span class="score">' + (state.scoredQuestions ? p.points + '/' + state.scoredQuestions : p.answered) + '</span></li>';
-          }).join('') + '</ul>' : '<p class="sub">' + esc(t('nobody')) + '</p>') +
-          '<button class="btn primary block" id="resetBtn">' + esc(t('newRound')) + '</button>' +
+        '<div class="fin-stage">' +
+          '<div id="finScene" class="fin-host"></div>' +
+          '<div class="fin-hud">' +
+            '<div class="fin-float card">' +
+              '<h2 class="h1">' + esc(t('leaderboard')) + '</h2>' +
+              (lb.length ? '<ul class="lb">' + lb.map(function (p, i) {
+                return '<li' + (i === 0 ? ' class="first"' : '') + '><span class="rank">' + (i + 1) + '</span>' +
+                  PX.avatarFor(p.avatar || p.name) +
+                  '<span class="name" dir="auto">' + esc(p.name) + '</span>' +
+                  '<span class="score">' + (state.scoredQuestions ? p.points + '/' + state.scoredQuestions : p.answered) + '</span></li>';
+              }).join('') + '</ul>' : '<p class="sub">' + esc(t('nobody')) + '</p>') +
+              '<button class="btn primary block" id="resetBtn">' + esc(t('newRound')) + '</button>' +
+            '</div>' +
+          '</div>' +
         '</div>';
       var finEl = document.getElementById('finScene');
       if (finEl && window.FINAL) FINAL.mount(finEl, state);
@@ -711,19 +715,23 @@ window.GAME = (function () {
       endSig = sig;
       if (window.FINAL) FINAL.stop();
       main.innerHTML =
-        '<div class="card panel fin-card"><div id="finScene" class="fin-host"></div></div>' +
-        '<div class="card panel center">' +
-          '<h2 class="h1">' + esc(t('thanks')) + '</h2>' +
-          '<p class="sub">' + esc(t('yourScore')) + ': <b class="big-score">' +
-          (state.scoredQuestions ? sc.points + '/' + state.scoredQuestions : sc.answered) + '</b></p>' +
-        '</div>' +
-        (lb.length ? '<div class="card panel"><h3 class="h1">' + esc(t('leaderboard')) + '</h3><ul class="lb">' +
-          lb.slice(0, 8).map(function (p, i) {
-            return '<li' + (i === 0 ? ' class="first"' : '') + '><span class="rank">' + (i + 1) + '</span>' +
-              PX.avatarFor(p.avatar || p.name) +
-              '<span class="name" dir="auto">' + esc(p.name) + '</span>' +
-              '<span class="score">' + (state.scoredQuestions ? p.points + '/' + state.scoredQuestions : p.answered) + '</span></li>';
-          }).join('') + '</ul></div>' : '');
+        '<div class="fin-stage">' +
+          '<div id="finScene" class="fin-host"></div>' +
+          '<div class="fin-hud col">' +
+            '<div class="fin-float card center">' +
+              '<h2 class="h1">' + esc(t('thanks')) + '</h2>' +
+              '<p class="sub">' + esc(t('yourScore')) + ': <b class="big-score">' +
+              (state.scoredQuestions ? sc.points + '/' + state.scoredQuestions : sc.answered) + '</b></p>' +
+            '</div>' +
+            (lb.length ? '<div class="fin-float card"><h3 class="h1">' + esc(t('leaderboard')) + '</h3><ul class="lb">' +
+              lb.slice(0, 8).map(function (p, i) {
+                return '<li' + (i === 0 ? ' class="first"' : '') + '><span class="rank">' + (i + 1) + '</span>' +
+                  PX.avatarFor(p.avatar || p.name) +
+                  '<span class="name" dir="auto">' + esc(p.name) + '</span>' +
+                  '<span class="score">' + (state.scoredQuestions ? p.points + '/' + state.scoredQuestions : p.answered) + '</span></li>';
+              }).join('') + '</ul></div>' : '') +
+          '</div>' +
+        '</div>';
       var finEl = document.getElementById('finScene');
       if (finEl && window.FINAL) FINAL.mount(finEl, state);
     }
