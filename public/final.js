@@ -5,7 +5,7 @@ window.FINAL = (function () {
   'use strict';
 
   var W = 320, H = 180;
-  var GROUND = 148;   // where the street starts; the tower and the sky are built around it
+  var GROUND = 160;   // where the street starts; the tower and the sky are built around it
 
   var C = {
     ink: '#2E1F4A', white: '#FFFFFF', cream: '#FBF3E4', lilac: '#E7DDF7',
@@ -156,7 +156,7 @@ window.FINAL = (function () {
 
   /* ---------------- skyline ---------------- */
   function skyline() {
-    return '<g transform="translate(0,-28)">' + skylineArt() + '</g>';
+    return '<g transform="translate(0,-16)">' + skylineArt() + '</g>';
   }
 
   function skylineArt() {
@@ -206,13 +206,13 @@ window.FINAL = (function () {
   /* ---------------- the pigeon tower ---------------- */
   // Built from GROUND upward: brick base, three lattice tiers that touch, then the
   // wide platform the winners stand on. PLAT is the top surface of that platform.
-  var PLAT = 92;
+  var PLAT = 120;
   function tower() {
     var s = '';
     var tiers = [{ y: PLAT + 5, w: 50 }, { y: PLAT + 21, w: 46 }, { y: PLAT + 37, w: 42 }];
-    s += r(148, GROUND, 52, 28, C.towerBrick);
-    for (var i = 0; i < 8; i++) s += r(150 + i * 6, GROUND + 2, 2, 24, C.towerBrick2);
-    s += r(166, GROUND + 14, 12, 14, C.roof);
+    s += r(148, GROUND, 52, 22, C.towerBrick);
+    for (var i = 0; i < 8; i++) s += r(150 + i * 6, GROUND + 2, 2, 18, C.towerBrick2);
+    s += r(166, GROUND + 8, 12, 14, C.roof);
     s += r(146, GROUND - 3, 56, 3, C.towerBrick2);
     tiers.forEach(function (t, i) {
       var x0 = 174 - t.w / 2;
@@ -282,11 +282,11 @@ window.FINAL = (function () {
     // tower
     s += tower();
     // laundry lines across the lower frame
-    s += laundry(122, 2, 130, 3);
-    s += laundry(130, 198, 318, 5);
+    s += laundry(GROUND - 34, 2, 130, 3);
+    s += laundry(GROUND - 26, 198, 318, 5);
     // railing across the bottom
-    for (var px = 0; px < W; px += 8) s += r(px, GROUND + 20, 2, 22, '#241645');
-    s += r(0, GROUND + 20, W, 2, '#3A2A66') + r(0, GROUND + 30, W, 2, '#3A2A66');
+    for (var px = 0; px < W; px += 8) s += r(px, GROUND + 8, 2, 14, '#241645');
+    s += r(0, GROUND + 8, W, 2, '#3A2A66') + r(0, GROUND + 15, W, 2, '#3A2A66');
     // the top three, small enough that the tower and the sky own the frame.
     // Each winner stands on a crate that rests on the platform at y=66; first
     // place is up on two crates, so his feet are 8 higher than the others.
@@ -319,7 +319,11 @@ window.FINAL = (function () {
     s += '<g class="fin-poop2" id="finPoop2" style="display:none">' +
       r(0, 0, 6, 4, C.white) + r(1, 4, 4, 1, C.white) + r(2, 5, 2, 1, C.white) + '</g>';
     // pigeon flocks
-    s += flock(70, 26, 7, 1, 'f1') + flock(210, 44, 5, -1, 'f2') + flock(120, 60, 4, 1, 'f3');
+    // the dancing troupe: twelve pigeons that fly from formation to formation
+    for (var bi = 0; bi < TROUPE_N; bi++) {
+      s += '<g class="fin-troupe" data-i="' + bi + '"><g transform="scale(' + TROUPE_S + ')">' +
+        pigeon(-4, -2, bi % 2 === 0) + '</g></g>';
+    }
     s += '</g></svg>';
     return s;
   }
@@ -327,7 +331,8 @@ window.FINAL = (function () {
   /* ---------------- audio: the track drives the motion ---------------- */
   var audioEl = null, ctx = null, analyser = null, srcNode = null, data = null;
   var rafId = null, pulse = 0, prevLow = 0, fallbackT = 0;
-  var groups = { laundry: [], perched: [] };
+  var groups = { laundry: [], perched: [], troupe: [] };
+  var TROUPE_N = 20, birdPos = [], TROUPE_BEATS = 8, TROUPE_S = 1.2;
   var gagStart = 0, gagRefs = null;
   var FIN_BPM = 118;          // fallback tempo when there is no analyser
   var FIN_HOP_EVERY = 4;
@@ -383,9 +388,54 @@ window.FINAL = (function () {
       var py = Number(g.getAttribute('data-py')) || 0;
       g.setAttribute('transform', 'translate(' + px + ',' + (py - Math.round(pulse * 3)) + ')');
     });
+    troupe();
     camera();
     gag();
     rafId = requestAnimationFrame(animate);
+  }
+
+  // Twelve pigeons dancing to the beat. Every 8 beats they change formation:
+  // three rows, then a heart, then a rippling wave, and round again. Each bird
+  // eases toward its spot, so a change of formation reads as a flock flying into
+  // shape, and every bird hops on the beat with a row-by-row cascade.
+  // A heart outline, hand-placed so it reads as a heart from across a room:
+  // two round lobes, a notch between them, sides curving in to a point at the bottom.
+  var HEART = [
+    [0.16, 0.13], [0.30, 0.04], [0.42, 0.13], [0.50, 0.24], [0.58, 0.13], [0.70, 0.04], [0.84, 0.13],
+    [0.94, 0.30], [0.92, 0.48], [0.80, 0.63], [0.66, 0.78], [0.56, 0.90], [0.50, 1.00],
+    [0.44, 0.90], [0.34, 0.78], [0.20, 0.63], [0.08, 0.48], [0.06, 0.30]
+  ];
+
+  function formationTarget(form, i, n, el) {
+    var col = i % 5, row = Math.floor(i / 5);
+    if (form === 0) {                                   // rows, dancing in place
+      return { x: 44 + col * 58, y: 20 + row * 15 };
+    }
+    if (form === 1) {                                   // a heart
+      var hp = HEART[(i * HEART.length / n) | 0];
+      return { x: 96 + hp[0] * 128, y: 14 + hp[1] * 50 };
+    }
+    return { x: 28 + i * (264 / (n - 1)), y: 40 + 20 * Math.sin(i * 0.5 - el * 2.6) };  // wave
+  }
+
+  function troupe() {
+    var list = groups.troupe;
+    if (!list.length) return;
+    var el = (Date.now() - gagStart) / 1000;
+    var beat = el * (FIN_BPM / 60);
+    var form = Math.floor(beat / TROUPE_BEATS) % 3;
+    var n = list.length;
+    for (var i = 0; i < n; i++) {
+      var g = list[i];
+      var tgt = formationTarget(form, i, n, el);
+      var cur = birdPos[i];
+      if (!cur) { cur = birdPos[i] = { x: tgt.x, y: tgt.y }; }
+      cur.x += (tgt.x - cur.x) * 0.09;
+      cur.y += (tgt.y - cur.y) * 0.09;
+      var flap = Math.sin(el * 15 + i * 0.7) * 0.5;
+      var bob = -(pulse * 2.4) * (1 - 0.22 * (i % 4));   // a hop that runs along the row
+      g.setAttribute('transform', 'translate(' + cur.x.toFixed(1) + ',' + (cur.y + flap + bob).toFixed(1) + ')');
+    }
   }
 
   // Smooth push-in on the top three: scale 1 -> 1.55, anchored so the winners sit
@@ -395,7 +445,7 @@ window.FINAL = (function () {
     var t = (Date.now() - gagStart) / 1000;
     var k = Math.max(0, Math.min(1, (t - 0.2) / 2.8));
     k = k * k * (3 - 2 * k);
-    var sc = 1 + 0.10 * k, fx = 174, fy = PLAT + 12;
+    var sc = 1 + 0.05 * k, fx = 174, fy = PLAT;
     groups.cam.setAttribute('transform',
       'translate(' + (fx - fx * sc).toFixed(2) + ',' + (fy - fy * sc).toFixed(2) + ') scale(' + sc.toFixed(3) + ')');
   }
@@ -434,12 +484,15 @@ window.FINAL = (function () {
     if (rafId) cancelAnimationFrame(rafId);
     groups.laundry = [].slice.call(host.querySelectorAll('.fin-laundry'));
     groups.perched = [].slice.call(host.querySelectorAll('.fin-dance'));
+    groups.troupe = [].slice.call(host.querySelectorAll('.fin-troupe'));
+    birdPos = [];
     groups.cam = host.querySelector('#finCam');
     gagRefs = {
       flyer: host.querySelector('#finFlyer'), drop: host.querySelector('#finDrop'),
       splat2: host.querySelector('#finSplat2'), poop2: host.querySelector('#finPoop2')
     };
     gagStart = Date.now();
+    window.__finT = function () { return (Date.now() - gagStart) / 1000; };   // debug: seconds since the scene mounted
     rafId = requestAnimationFrame(animate);
   }
 
@@ -499,6 +552,7 @@ window.FINAL = (function () {
     // keep it dead, or unlock() on the play button brings it back underneath.
     if (PX.audio && PX.audio.blockBgm) PX.audio.blockBgm(true);
     else if (PX.audio && PX.audio.music) PX.audio.music.stop();
+    document.body.classList.add('is-final');
     host.innerHTML = '<div class="fin-wrap">' + scene(state, host) + '</div>';
     startLoop(host);
     var svg = host.querySelector('.fin-svg');
@@ -515,6 +569,7 @@ window.FINAL = (function () {
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
       stopMusic();
       if (PX.audio && PX.audio.blockBgm) PX.audio.blockBgm(false);
+      document.body.classList.remove('is-final');
       host.innerHTML = '';
     };
   }
