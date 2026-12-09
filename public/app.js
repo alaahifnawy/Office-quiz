@@ -214,13 +214,18 @@ window.CORE = (function () {
       var proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
       try { ws = new WebSocket(proto + '//' + location.host + '/ws'); } catch (e) { startPolling(); return; }
       var guard = setTimeout(function () { if (mode === 'ws') startPolling(); }, 2500);
+      var hb = null;
       ws.onopen = function () {
         clearTimeout(guard);
         if (mode !== 'ws') return;
         ws.send(JSON.stringify({ type: 'hello', code: opts.code, role: opts.role, token: opts.token, playerId: opts.playerId, name: opts.name, avatar: opts.avatar }));
+        clearInterval(hb);
+        hb = setInterval(function () {
+          if (ws && ws.readyState === 1) { try { ws.send('{"type":"ping"}'); } catch (e) {} }
+        }, 1500);
       };
       ws.onmessage = function (ev) { var m; try { m = JSON.parse(ev.data); } catch (e) { return; } handle(m); };
-      ws.onclose = function () { clearTimeout(guard); if (!stopped) startPolling(); };
+      ws.onclose = function () { clearTimeout(guard); clearInterval(hb); if (!stopped) startPolling(); };
       ws.onerror = function () {};
     }
 
@@ -238,7 +243,7 @@ window.CORE = (function () {
         }
       },
       refresh: function () { poll(); },
-      close: function () { stopped = true; clearInterval(pollTimer); try { if (ws) ws.close(); } catch (e) {} }
+      close: function () { stopped = true; clearInterval(pollTimer); clearInterval(hb); try { if (ws) ws.close(); } catch (e) {} }
     };
   }
 
@@ -303,7 +308,7 @@ window.CORE = (function () {
     if (!connWatch) {
       connWatch = setInterval(function () {
         if (!lastOk) return;
-        var bad = (Date.now() - lastOk) > 2600;
+        var bad = (Date.now() - lastOk) > 5000;
         if (bad === connOk) { connOk = !bad; paintConn(); }
       }, 800);
     }
