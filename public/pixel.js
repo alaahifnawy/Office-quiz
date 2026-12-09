@@ -167,7 +167,9 @@ window.PX = (function () {
   var bgmEl = null, bgmFailed = false;
   var BGM_VOL = 0.12, BGM_DUCK = 0.035;
   var bgmBlocked = false;   // the end scene owns the audio; nothing may restart the loop
+  var BGM_ENABLED = false;   // Alaa: background music off, only the end song plays
   function bgmStart() {
+    if (!BGM_ENABLED) return false;
     if (muted || bgmFailed || bgmBlocked) return false;
     try {
       if (!bgmEl) {
