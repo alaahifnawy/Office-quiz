@@ -177,11 +177,33 @@ window.PX = (function () {
         bgmEl.addEventListener('error', function () { bgmFailed = true; }, { once: true });
       }
       var pr = bgmEl.play();
-      if (pr && pr.catch) pr.catch(function () {});
+      if (pr && pr.catch) pr.catch(function (e) {
+        if (e && e.name === 'NotAllowedError') bgmArmRetry();
+      });
       return true;
     } catch (e) { bgmFailed = true; return false; }
   }
   function bgmStop() { if (bgmEl) { try { bgmEl.pause(); } catch (e) {} } }
+
+  // A blocked autoplay must not mean silence for good: retry on the next gesture.
+  var bgmRetryArmed = false;
+  function bgmArmRetry() {
+    if (bgmRetryArmed) return;
+    bgmRetryArmed = true;
+    var handler = function () {
+      off();
+      if (muted || bgmFailed || bgmBlocked || !bgmEl) return;
+      var p = bgmEl.play();
+      if (p && p.catch) p.catch(function () {});
+    };
+    var off = function () {
+      window.removeEventListener('pointerdown', handler, true);
+      window.removeEventListener('keydown', handler, true);
+      bgmRetryArmed = false;
+    };
+    window.addEventListener('pointerdown', handler, true);
+    window.addEventListener('keydown', handler, true);
+  }
 
   function unlock() {
     try {

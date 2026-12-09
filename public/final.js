@@ -297,8 +297,6 @@ window.FINAL = (function () {
   var FIN_BPM = 118;          // fallback tempo when there is no analyser
   var FIN_HOP_EVERY = 4;
 
-  function audioReady() { return !!(PX.audio && PX.audio.unlocked && PX.audio.unlocked()); }
-
   function attachAnalyser(el) {
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -409,19 +407,48 @@ window.FINAL = (function () {
     rafId = requestAnimationFrame(animate);
   }
 
+  // No play button: the end song starts on its own. If the browser still blocks it
+  // (no user gesture yet), we retry the same play() on the next tap or key press
+  // anywhere on the page, and drop the listener the moment it succeeds.
+  var gestureOff = null;
+
+  function armGestureRetry() {
+    if (gestureOff) return;
+    var handler = function () {
+      if (gestureOff) gestureOff();
+      if (PX.audio && PX.audio.unlock) PX.audio.unlock();
+      startMusic();   // same play(), and it re-arms this retry if it is still blocked
+    };
+    var off = function () {
+      window.removeEventListener('pointerdown', handler, true);
+      window.removeEventListener('keydown', handler, true);
+      gestureOff = null;
+    };
+    gestureOff = off;
+    window.addEventListener('pointerdown', handler, true);
+    window.addEventListener('keydown', handler, true);
+  }
+
+  function useFallback() {
+    // Only if the end song itself cannot play does the loop come back as a stand-in.
+    if (PX.audio && PX.audio.blockBgm) PX.audio.blockBgm(false);
+    if (PX.audio && PX.audio.music) PX.audio.music.start();
+  }
+
   function startMusic() {
     if (!audioEl) { audioEl = new Audio('/audio/final.mp3'); window.__finAudio = audioEl; }
     audioEl.loop = true;
     audioEl.volume = 0.6;
-    // Only if the end song itself cannot play does the loop come back as a stand-in.
-    var useFallback = function () {
-      if (PX.audio && PX.audio.blockBgm) PX.audio.blockBgm(false);
-      if (PX.audio && PX.audio.music) PX.audio.music.start();
-    };
-    audioEl.addEventListener('error', useFallback, { once: true });
+    if (!audioEl.__finErrBound) {
+      audioEl.__finErrBound = true;
+      audioEl.addEventListener('error', useFallback, { once: true });
+    }
     var p = audioEl.play();
-    if (p && p.then) p.then(function () { attachAnalyser(audioEl); }).catch(function (e) {
-      if (e && e.name === 'NotAllowedError') { paintPlayPrompt(); return; }
+    if (p && p.then) p.then(function () {
+      if (gestureOff) gestureOff();
+      attachAnalyser(audioEl);
+    }).catch(function (e) {
+      if (e && e.name === 'NotAllowedError') { armGestureRetry(); return; }
       useFallback();
     });
   }
@@ -431,36 +458,24 @@ window.FINAL = (function () {
     if (PX.audio && PX.audio.music) PX.audio.music.stop();
   }
 
-  function paintPlayPrompt() {
-    var el = document.querySelector('.fin-play');
-    if (el) el.classList.add('show');
-  }
-
   function mount(host, state) {
     // The end song is the only music in this scene: kill the background loop and
     // keep it dead, or unlock() on the play button brings it back underneath.
     if (PX.audio && PX.audio.blockBgm) PX.audio.blockBgm(true);
     else if (PX.audio && PX.audio.music) PX.audio.music.stop();
-    host.innerHTML = '<div class="fin-wrap">' + scene(state, host) +
-      '<button class="btn primary fin-play">دوس تشغيل الصوت</button></div>';
+    host.innerHTML = '<div class="fin-wrap">' + scene(state, host) + '</div>';
     startLoop(host);
     var svg = host.querySelector('.fin-svg');
     if (svg) svg.style.setProperty('--beat', (60 / FIN_BPM).toFixed(3) + 's');
     var onMute = function (e) {
       if (e && e.detail) stopMusic();
-      else { if (audioEl) audioEl.play().catch(function () {}); else startMusic(); }
+      else startMusic();
     };
     window.addEventListener('oq-mute', onMute);
-    var btn = host.querySelector('.fin-play');
-    btn.addEventListener('click', function () {
-      if (PX.audio && PX.audio.unlock) PX.audio.unlock();
-      btn.classList.remove('show');
-      startMusic();
-    });
-    if (audioReady()) startMusic();
-    else paintPlayPrompt();
+    startMusic();
     return function unmount() {
       window.removeEventListener('oq-mute', onMute);
+      if (gestureOff) gestureOff();
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
       stopMusic();
       if (PX.audio && PX.audio.blockBgm) PX.audio.blockBgm(false);
