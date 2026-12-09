@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: office-quiz
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # No PORT: Render sets PORT itself and the app reads process.env.PORT.
+      # No DATA_DIR: rooms and uploaded images live on the instance disk, which
+      # is wiped on every deploy or restart. That is fine for a single quiz
+      # session; a paid plan with a disk at /var/data would survive restarts.

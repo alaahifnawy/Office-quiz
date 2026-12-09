@@ -1,0 +1,412 @@
+/* Pixel art sprites + in-browser sound. No external files, no fonts. */
+window.PX = (function () {
+  'use strict';
+
+  var PAL = {
+    a: '#6B4BA8', // purple
+    b: '#9B7FE0', // light purple
+    c: '#FBF3E4', // cream
+    d: '#2E1F4A', // ink
+    e: '#4FA46A', // green
+    f: '#E8B33C', // yellow
+    g: '#D65A4A', // red
+    h: '#E7DDF7', // lilac
+    '.': null,
+  };
+
+  function sprite(rows, scale) {
+    var h = rows.length, w = rows[0].length, out = [];
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var ch = rows[y][x];
+        var color = PAL[ch];
+        if (!color) continue;
+        out.push('<rect x="' + x + '" y="' + y + '" width="1" height="1" fill="' + color + '"/>');
+      }
+    }
+    return '<svg class="pix" viewBox="0 0 ' + w + ' ' + h + '" shape-rendering="crispEdges" aria-hidden="true">' + out.join('') + '</svg>';
+  }
+
+  var ART = {
+    crown: sprite([
+      '............',
+      '.a........a.',
+      '.aa..aa..aa.',
+      '.aaa.aa.aaa.',
+      '.aaaaaaaaaa.',
+      '.aaaaaaaaaa.',
+      '.aabaaaaaba.',
+      '.aaaaaaaaaa.',
+      '.dddddddddd.',
+      '............',
+    ]),
+    trophy: sprite([
+      '............',
+      '.aaaaaaaaaa.',
+      '.abbbbbbbba.',
+      '.aabbbbbbaa.',
+      '..abbbbbba..',
+      '...abbbba...',
+      '....abba....',
+      '.....aa.....',
+      '....aaaa....',
+      '...aaaaaa...',
+      '............',
+    ]),
+    clock: sprite([
+      '..dddddd..',
+      '.dhhhhhhd.',
+      'dhhdhhhhhd',
+      'dhhhdhhhhd',
+      'dhhhddhhhd',
+      'dhhhhhhhhd',
+      'dhhhhhhhhd',
+      '.dhhhhhhd.',
+      '..dddddd..',
+      '..........',
+    ]),
+    users: sprite([
+      '..........',
+      '..aa..aa..',
+      '..aa..aa..',
+      '..........',
+      '.aaaa.aaa.',
+      '.aaaa.aaa.',
+      '.aaaa.aaa.',
+      '..........',
+      '..........',
+      '..........',
+    ]),
+    check: sprite([
+      '.........',
+      '.......ee',
+      '......eee',
+      '.e...eee.',
+      '.ee.eee..',
+      '..eeee...',
+      '...ee....',
+      '.........',
+      '.........',
+    ]),
+    star: sprite([
+      '.....a.....',
+      '....aaa....',
+      '....aaa....',
+      '.aaaaaaaaa.',
+      '..aaaaaaa..',
+      '...aaaaa...',
+      '..aaaaaaa..',
+      '..aa...aa..',
+      '...........',
+    ]),
+    spark: sprite([
+      '...f...',
+      '..fff..',
+      '.fffff.',
+      '..fff..',
+      '...f...',
+    ]),
+    dice: sprite([
+      'dddddddd',
+      'dhhhhhhd',
+      'dhahhahd',
+      'dhhhhhhd',
+      'dhhhhhhd',
+      'dhahhahd',
+      'dhhhhhhd',
+      'dddddddd',
+    ]),
+    soundOn: sprite([
+      '....d...',
+      '...dd..d',
+      'ddddd.dd',
+      'ddddd.dd',
+      'ddddd.dd',
+      '...dd..d',
+      '....d...',
+      '........',
+    ]),
+    soundOff: sprite([
+      '....d...',
+      '...dd...',
+      'ddddd.dd',
+      'dddddd.d',
+      'ddddd.dd',
+      '...dd...',
+      '....d...',
+      '........',
+    ]),
+    ghost: sprite([
+      '..aaaa..',
+      '.aaaaaa.',
+      'aa.aa.aa',
+      'aaaaaaaa',
+      'aaaaaaaa',
+      'aaaaaaaa',
+      'a.aa.a.a',
+      '........',
+    ]),
+    heart: sprite([
+      '.aa.aa.',
+      'aaaaaaa',
+      'aaaaaaa',
+      '.aaaaa.',
+      '..aaa..',
+      '...a...',
+      '.......',
+    ]),
+  };
+
+  /* ---------- sound (WebAudio, starts on the first tap) ---------- */
+  var ctx = null;
+  var muted = false;
+  try { muted = localStorage.getItem('oq.muted') === '1'; } catch (e) {}
+
+
+  /* Background music: a real track if it loads, the chiptune otherwise. */
+  var bgmEl = null, bgmFailed = false;
+  function bgmStart() {
+    if (muted || bgmFailed) return false;
+    try {
+      if (!bgmEl) {
+        bgmEl = new Audio('/audio/bgm.mp3');
+        bgmEl.loop = true;
+        bgmEl.volume = 0.22;
+        bgmEl.addEventListener('error', function () { bgmFailed = true; }, { once: true });
+      }
+      var pr = bgmEl.play();
+      if (pr && pr.catch) pr.catch(function () {});
+      return true;
+    } catch (e) { bgmFailed = true; return false; }
+  }
+  function bgmStop() { if (bgmEl) { try { bgmEl.pause(); } catch (e) {} } }
+
+  function unlock() {
+    try {
+      if (!ctx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) ctx = new AC();
+      }
+      if (ctx && ctx.state === 'suspended') ctx.resume();
+      if (ctx && !muted) musicStart();
+    } catch (e) {}
+  }
+
+  function tone(freq, dur, type, vol, delay) {
+    if (!ctx || muted) return;
+    try {
+      var t0 = ctx.currentTime + (delay || 0);
+      var osc = ctx.createOscillator();
+      var gain = ctx.createGain();
+      osc.type = type || 'square';
+      osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(vol || 0.07, t0 + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+
+  var audio = {
+    unlock: unlock,
+    isMuted: function () { return muted; },
+    setMuted: function (v) {
+      muted = !!v;
+      try { localStorage.setItem('oq.muted', muted ? '1' : '0'); } catch (e) {}
+      if (muted) musicStop(); else musicStart();
+    },
+    toggle: function () { audio.setMuted(!muted); return muted; },
+    tick: function (urgent) {
+      duck(true);
+      setTimeout(function () { duck(false); }, 200);
+      tone(urgent ? 1046 : 784, 0.045, 'square', urgent ? 0.075 : 0.05);
+    },
+    music: { start: musicStart, stop: musicStop },
+    tap: function () { tone(1244, 0.035, 'square', 0.05); },
+    timeUp: function () { tone(659, 0.12, 'square', 0.08, 0); tone(523, 0.12, 'square', 0.08, 0.13); tone(392, 0.26, 'square', 0.08, 0.26); },
+    ding: function () { tone(784, 0.09, 'triangle', 0.09, 0); tone(1046, 0.09, 'triangle', 0.09, 0.1); tone(1318, 0.18, 'triangle', 0.09, 0.2); },
+    start: function () { tone(523, 0.08, 'square', 0.08, 0); tone(784, 0.08, 'square', 0.08, 0.09); tone(1046, 0.14, 'square', 0.08, 0.18); },
+  };
+
+  // Twenty pixel characters: different silhouettes, not recolours.
+  function pad11(rows) {
+    return rows.map(function (r) { return (r + '...........').slice(0, 11); });
+  }
+
+  var AVATARS = [
+    pad11([ // cat
+      '.d.......d.', '.dd.....dd.', '.aaaaaaaaa.', '.adaaaada..', '.aaaaaaaaa.',
+      '.aaadddaaa.', '.aaaaaaaaa.', '..aaaaaaa..', '..aaaaaaa..', '...aaaaa...', '...........',
+    ]),
+    pad11([ // robot
+      '....f......', '....f......', '.aaaaaaaaa.', '.addaaadda.', '.aaaaaaaaa.',
+      '.aaadddaaa.', '.aaaaaaaaa.', '.abbbbbbba.', '.aaaaaaaaa.', '..a.....a..', '...........',
+    ]),
+    pad11([ // ghost
+      '...ccccc...', '..ccccccc..', '..cdcccdc..', '..ccccccc..', '..ccccccc..',
+      '..ccccccc..', '..ccccccc..', '..ccccccc..', '..ccccccc..', '..c.c.c.c..', '...........',
+    ]),
+    pad11([ // alien
+      '.....e.....', '....eee....', '..eeeeeee..', '..edeeede..', '..eeeeeee..',
+      '..eeeeeee..', '..eecceee..', '..eeeeeee..', '...eeeee...', '..e.....e..', '...........',
+    ]),
+    pad11([ // frog
+      '.ee.....ee.', '.ece...ece.', '.eeeeeeeee.', '.eeeeeeeee.', '.eedeeedee.',
+      '.eeeeeeeee.', '..eeeeeee..', '..eeeeeee..', '...eeeee...', '...e...e...', '...........',
+    ]),
+    pad11([ // bear
+      '.ff.....ff.', '.fff...fff.', '.fffffffff.', '.ffdfffdf..', '.fffffffff.',
+      '.fffccfff..', '.fffffffff.', '..fffffff..', '..fffffff..', '...fffff...', '...........',
+    ]),
+    pad11([ // ninja
+      '...ddddd...', '..ddddddd..', '..ddddddd..', '..dcdddcd..', '..ddddddd..',
+      '..ddddddd..', '..ddddddd..', '..ddddddd..', '..ddddddd..', '...ddddd...', '...........',
+    ]),
+    pad11([ // astronaut
+      '...hhhhh...', '..hhhhhhh..', '..hbbbbbh..', '..hbaaabh..', '..hbaaabh..',
+      '..hbaaabh..', '..hbbbbbh..', '..hhhhhhh..', '...hhhhh...', '.hhh...hhh.', '...........',
+    ]),
+    pad11([ // dog
+      '.aa.....aa.', '.aa.....aa.', '.aaaaaaaaa.', '.adaaaada..', '.aaaaaaaaa.',
+      '.aaadddaaa.', '.aaaaaaaaa.', '..aaaaaaa..', '...aaaaa...', '....aaa....', '...........',
+    ]),
+    pad11([ // pig
+      '..b.....b..', '..bb...bb..', '.bbbbbbbbb.', '.bdbbbbdb..', '.bbbbbbbbb.',
+      '.bbdddddbb.', '.bbbdddbbb.', '..bbbbbbb..', '..bbbbbbb..', '...bbbbb...', '...........',
+    ]),
+    pad11([ // penguin
+      '...ddddd...', '..ddddddd..', '..dcdddcd..', '..ddddddd..', '..dcccddd..',
+      '..dcccddd..', '..dcccddd..', '..ddddddd..', '..ddddddd..', '..ff...ff..', '...........',
+    ]),
+    pad11([ // chicken
+      '...ggggg...', '..fffffff..', '..fdfffdf..', '..fffffff..', '..fffgfff..',
+      '..fffffff..', '..fffffff..', '...fffff...', '..ff...ff..', '..f.....f..', '...........',
+    ]),
+    pad11([ // skull
+      '..ccccccc..', '.ccccccccc.', '.cddcccddc.', '.cddcccddc.', '.ccccccccc.',
+      '.cccdddccc.', '..ccccccc..', '..c.c.c.c..', '..c.c.c.c..', '...........', '...........',
+    ]),
+    pad11([ // wizard
+      '.....a.....', '....aaa....', '...aaaaa...', '..aaaaaaa..', '.aaaaaaaaa.',
+      '..ccccccc..', '..cdcccdc..', '..ccccccc..', '..cccdccc..', '...ccccc...', '...........',
+    ]),
+    pad11([ // crown
+      '.f.f.f.f.f.', '.fffffffff.', '.faffafafa.', '.fffffffff.', '..aaaaaaa..',
+      '..adaaada..', '..aaaaaaa..', '..aaaddaa..', '...aaaaa...', '...........', '...........',
+    ]),
+    pad11([ // cyclops
+      '..aaaaaaa..', '.aaaaaaaaa.', '.aaaaaaaaa.', '.aaacccaaa.', '.aaacdccaa.',
+      '.aaacccaaa.', '.aaaaaaaaa.', '..aaaaaaa..', '..aaaaaaa..', '...aaaaa...', '...........',
+    ]),
+    pad11([ // bunny
+      '..a.....a..', '..aa...aa..', '..aa...aa..', '..aaaaaaa..', '..adaaada..',
+      '..aaaaaaa..', '..aadddaa..', '..aaaaaaa..', '...aaaaa...', '...........', '...........',
+    ]),
+    pad11([ // mushroom
+      '...ggggg...', '..ggggggg..', '.gggcgggcg.', '.ggggggggg.', '.ggggggggg.',
+      '...ccccc...', '...cdcdc...', '...ccccc...', '...ccccc...', '...ccccc...', '...........',
+    ]),
+    pad11([ // cactus
+      '.....e.....', '....eee....', '..e.eee.e..', '..eee.eee..', '...e.eee...',
+      '....eee....', '....eee....', '....eee....', '...eeeee...', '...........', '...........',
+    ]),
+    pad11([ // tv head
+      '.ddddddddd.', '.dbbbbbbbd.', '.dbdddddbd.', '.dbbbbbbbd.', '.ddddddddd.',
+      '..ddddddd..', '..ddddddd..', '..ddddddd..', '..ddddddd..', '...ddddd...', '...........',
+    ]),
+  ];
+
+  var AVATAR_IDS = AVATARS.map(function (_, i) { return 'av' + i; });
+  AVATARS.forEach(function (rows, i) { ART['av' + i] = sprite(rows); });
+
+  function avatarFor(id) {
+    var s = String(id || '');
+    var h = 7;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return ART['av' + (h % AVATARS.length)];
+  }
+
+  /* ---------- background music: a short silly 8-bit loop ---------- */
+  var MUS = { on: false, timer: null, next: 0, step: 0, bus: null };
+  var MEL = [523, 0, 659, 784, 0, 659, 523, 0, 587, 0, 698, 880, 0, 784, 698, 0];
+  var BASS = [131, 0, 131, 0, 165, 0, 165, 0, 147, 0, 147, 0, 175, 0, 175, 0];
+  var STEP = 0.235;
+
+  function bus() {
+    if (!ctx) return null;
+    if (!MUS.bus) {
+      MUS.bus = ctx.createGain();
+      MUS.bus.gain.value = 0.045;
+      MUS.bus.connect(ctx.destination);
+    }
+    return MUS.bus;
+  }
+
+  function blip(freq, at, dur, type, vol, dest) {
+    try {
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = type || 'square';
+      osc.frequency.setValueAtTime(freq, at);
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(vol || 0.05, at + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      osc.connect(g);
+      g.connect(dest);
+      osc.start(at);
+      osc.stop(at + dur + 0.02);
+    } catch (e) {}
+  }
+
+  function musicPump() {
+    if (!MUS.on || !ctx || muted) return;
+    var b = bus();
+    if (!b) return;
+    var horizon = ctx.currentTime + 0.6;
+    while (MUS.next < horizon) {
+      var i = MUS.step % 16;
+      if (MEL[i]) blip(MEL[i], MUS.next, STEP * 0.7, 'square', 0.05, b);
+      if (BASS[i]) blip(BASS[i], MUS.next, STEP * 0.9, 'triangle', 0.075, b);
+      if (i % 4 === 2) blip(1500, MUS.next, 0.025, 'square', 0.018, b);
+      MUS.step += 1;
+      MUS.next += STEP;
+    }
+  }
+
+  function musicStart() {
+    if (bgmStart()) return;
+    if (!ctx || muted || MUS.on) return;
+    MUS.on = true;
+    MUS.step = 0;
+    MUS.next = ctx.currentTime + 0.15;
+    if (!MUS.timer) MUS.timer = setInterval(musicPump, 120);
+    musicPump();
+  }
+
+  function musicStop() {
+    bgmStop();
+    MUS.on = false;
+    if (MUS.timer) { clearInterval(MUS.timer); MUS.timer = null; }
+  }
+
+  // The per-second tick has to cut through, so the loop drops while it plays.
+  function duck(on) {
+    if (!MUS.bus || !ctx || !MUS.on) return;
+    try {
+      MUS.bus.gain.cancelScheduledValues(ctx.currentTime);
+      MUS.bus.gain.setTargetAtTime(on ? 0.012 : 0.045, ctx.currentTime, 0.04);
+    } catch (e) {}
+  }
+
+  function avatarRowsFor(id, fallbackIndex) {
+    var i = AVATAR_IDS.indexOf(id);
+    if (i < 0) i = Math.abs(Number(fallbackIndex) || 0) % AVATARS.length;
+    return AVATARS[i];
+  }
+  return { art: ART, audio: audio, sprite: sprite, avatarFor: avatarFor, avatars: AVATAR_IDS,
+    pal: PAL, avatarRowsFor: avatarRowsFor, avatarRows: function (i) { return AVATARS[Math.abs(i | 0) % AVATARS.length]; } };
+
+})();
