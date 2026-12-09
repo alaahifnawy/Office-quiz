@@ -46,22 +46,26 @@ window.FINAL = (function () {
     });
   }
 
-  /* ---------------- human sprite, 8x10 at scale 2 ---------------- */
-  function human(x, y, seed, s) {
+  /* ---------------- human sprite, 8x10 at scale 2 ----------------
+     Draws the same person the player picked in the avatar picker: skin, hair cut
+     and hair colour, shirt, and the lip / beard / glasses details. */
+  function human(x, y, seed, s, cfg) {
     var h = hash(seed);
-    var skin = SKIN[h % SKIN.length];
-    var hair = HAIR[(h >> 3) % HAIR.length];
-    var shirt = SHIRT[(h >> 7) % SHIRT.length];
+    var pal = (window.PX && PX.pal) || {};
+    var skin = (cfg && pal[cfg.skin]) || SKIN[h % SKIN.length];
+    var hair = (cfg && pal[cfg.hair]) || HAIR[(h >> 3) % HAIR.length];
+    var shirt = (cfg && pal[cfg.shirt]) || SHIRT[(h >> 7) % SHIRT.length];
     var pants = PANTS[(h >> 11) % PANTS.length];
-    var style = (h >> 15) % 3;             // 0 short, 1 long, 2 cap
-    var head = style === 2 ? shirt : hair;
+    var cut = (cfg && cfg.cut) || 'short';
+    var long = /long|scarf|bob|pigtail|pony/.test(cut);
+    var cap = cut === 'cap';
     var out = '';
     var put = function (px, py, pw, ph, col) { out += r(x + px * s, y + py * s, pw * s, ph * s, col); };
-    put(1, 0, 6, 1, head);                 // hair top
-    put(1, 1, 1, 2, head); put(6, 1, 1, 2, head);
+    put(1, 0, 6, 1, hair);                 // hair top
+    put(1, 1, 1, 2, hair); put(6, 1, 1, 2, hair);
     put(2, 1, 4, 3, skin);                 // face
     put(2, 2, 1, 1, C.ink); put(5, 2, 1, 1, C.ink);   // eyes
-    put(3, 3, 2, 1, '#B07B4E');            // mouth
+    put(3, 3, 2, 1, (cfg && cfg.lip) ? '#C0566A' : '#B07B4E');   // mouth
     put(2, 4, 4, 1, skin);                 // neck / chin
     put(1, 4, 6, 1, shirt);                // shoulders
     put(1, 5, 6, 2, shirt);                // body
@@ -69,8 +73,11 @@ window.FINAL = (function () {
     put(0, 7, 1, 1, skin); put(7, 7, 1, 1, skin);     // hands
     put(2, 7, 2, 2, pants); put(4, 7, 2, 2, pants);   // legs
     put(2, 9, 2, 1, C.ink); put(4, 9, 2, 1, C.ink);   // shoes
-    if (style === 1) { put(0, 1, 1, 3, hair); put(7, 1, 1, 3, hair); put(0, 3, 1, 2, hair); put(7, 3, 1, 2, hair); }
-    if (style === 2) { put(0, 0, 8, 1, head); put(7, 0, 1, 1, head); }
+    if (long) { put(0, 1, 1, 3, hair); put(7, 1, 1, 3, hair); }
+    if (cut === 'bun' || cut === 'manbun') put(3, -1, 2, 1, hair);
+    if (cap) { put(0, 0, 8, 1, hair); put(7, 0, 1, 1, hair); }
+    if (cfg && cfg.beard) { put(3, 4, 2, 1, hair); }   // a beard sits on the chin, not over the face
+    if (cfg && cfg.glasses) { put(2, 2, 4, 1, C.ink); put(3, 2, 2, 1, skin); }
     return out;
   }
 
@@ -298,7 +305,8 @@ window.FINAL = (function () {
       var label = String(p.name || '');
       var pw = Math.max(22, Math.round(label.length * fs * 0.58) + 10);
       var py = Math.max(vb.y + 1, hy - ph - 5);   // plate floats above the head, never over a face
-      s += '<g class="fin-player emote' + (i + 1) + '">' + human(hx, hy, (p && p.name) || ('p' + i), HS) + '</g>';
+      var cfg = (window.PX && PX.avatarCfg) ? PX.avatarCfg(p.avatar || p.name, i) : null;
+      s += '<g class="fin-player emote' + (i + 1) + '">' + human(hx, hy, (p && p.name) || ('p' + i), HS, cfg) + '</g>';
       s += '<g class="fin-tag"><rect class="fin-plate" x="' + (slot.cx - pw / 2) + '" y="' + py + '" width="' + pw + '" height="' + ph + '" rx="2"/>' +
         '<text class="fin-name" style="font-size:' + fs + 'px" x="' + slot.cx + '" y="' + (py + ph - 2.5) + '" text-anchor="middle">' + escapeXml(label) + '</text></g>';
     });
