@@ -291,13 +291,13 @@ textarea.input{resize:vertical;min-height:64px}
 .fin-bird.b3{animation-duration:10.5s;animation-delay:-6s}
 .fin-bird.b4{animation-duration:14s;animation-delay:-1.5s}
 .fin-bird.b5{animation-duration:11s;animation-delay:-8s}
-@keyframes finJump{0%,70%,100%{transform:translateY(0)}80%{transform:translateY(-3px)}90%{transform:translateY(0)}}
-@keyframes finWave{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-5deg)}80%{transform:rotate(4deg)}}
-@keyframes finCheer{0%,65%,100%{transform:translateY(0)}75%{transform:translateY(-4px)}85%{transform:translateY(0)}}
+@keyframes finJump{0%,70%,100%{transform:translateY(0)}80%{transform:translateY(-2px)}90%{transform:translateY(0)}}
+@keyframes finWave{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-2deg)}80%{transform:rotate(1.5deg)}}
+@keyframes finCheer{0%,65%,100%{transform:translateY(0)}75%{transform:translateY(-2px)}85%{transform:translateY(0)}}
 .fin-player{transform-box:fill-box;transform-origin:50% 100%}
-.fin-player.emote1{animation:finJump 2.6s ease-in-out infinite}
-.fin-player.emote2{animation:finWave 3.1s ease-in-out infinite}
-.fin-player.emote3{animation:finCheer 2.9s ease-in-out infinite}
+.fin-player.emote1{animation:finJump 3.4s ease-in-out infinite}
+.fin-player.emote2{animation:finWave 3.9s ease-in-out infinite}
+.fin-player.emote3{animation:finCheer 3.6s ease-in-out infinite}
 .fin-splat,.fin-poop{opacity:0}
 @keyframes finSplat{0%,88%,100%{opacity:0}90%,97%{opacity:1}}
 .fin-splat{animation:finSplat 9s linear infinite}
@@ -322,3 +322,32 @@ textarea.input{resize:vertical;min-height:64px}
 .fin-flock.f3{animation-duration:30s;animation-delay:-17s}
 @keyframes finCross{0%{transform:translate(-60px,0)}100%{transform:translate(380px,-14px)}}
 .fin-laundry{transform-box:fill-box;transform-origin:0% 50%}
+
+/* ---------- host on a laptop: one question, one screen ---------- */
+@media (min-width:820px){
+  .tv-in img{max-height:min(40vh,380px)}
+  .qr-panel{flex-wrap:nowrap}
+  .qr-frame{padding:10px}
+  .qr-frame img{width:236px;height:236px}
+  .qr-panel .grow{flex:1;min-width:0}
+  .qr-panel .join-line{font-size:15px}
+}
+.panel.reveal .tv-in img{max-height:min(26vh,240px)}
+@media (min-width:820px) and (max-height:880px){
+  .tv-in img{max-height:min(28vh,250px)}
+  .panel.reveal .tv-in img{max-height:min(19vh,175px)}
+  .opt{min-height:52px;font-size:17px;padding:9px 12px}
+  .opts.pick .opt{min-height:56px}
+  .qtext{font-size:23px;margin:6px 0 8px}
+  .actions{margin-top:10px}
+  .meta{margin-bottom:8px}
+  .tbar{height:18px;margin-bottom:10px}
+  .voter{font-size:11px;padding:0 5px}
+}
+
+/* keep the end scene and the leaderboard both on a laptop screen */
+@media (min-width:820px){
+  .fin-card{display:flex;justify-content:center}
+  .fin-wrap{width:calc(min(58vh,560px) * 1.4545);max-width:100%;margin:0 auto}
+  .fin-svg{width:100%;height:auto}
+}

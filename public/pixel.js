@@ -165,13 +165,15 @@ window.PX = (function () {
 
   /* Background music: a real track if it loads, the chiptune otherwise. */
   var bgmEl = null, bgmFailed = false;
+  var BGM_VOL = 0.12, BGM_DUCK = 0.035;
+  var bgmBlocked = false;   // the end scene owns the audio; nothing may restart the loop
   function bgmStart() {
-    if (muted || bgmFailed) return false;
+    if (muted || bgmFailed || bgmBlocked) return false;
     try {
       if (!bgmEl) {
         bgmEl = new Audio('/audio/bgm.mp3');
         bgmEl.loop = true;
-        bgmEl.volume = 0.22;
+        bgmEl.volume = BGM_VOL;
         bgmEl.addEventListener('error', function () { bgmFailed = true; }, { once: true });
       }
       var pr = bgmEl.play();
@@ -225,6 +227,9 @@ window.PX = (function () {
       tone(urgent ? 1046 : 784, 0.045, 'square', urgent ? 0.075 : 0.05);
     },
     music: { start: musicStart, stop: musicStop },
+    // The end scene calls this so the background loop cannot come back under the
+    // end song, not even from unlock() on the tap-to-play button or the mute toggle.
+    blockBgm: function (on) { bgmBlocked = !!on; if (bgmBlocked) musicStop(); },
     tap: function () { tone(1244, 0.035, 'square', 0.05); },
     timeUp: function () { tone(659, 0.12, 'square', 0.08, 0); tone(523, 0.12, 'square', 0.08, 0.13); tone(392, 0.26, 'square', 0.08, 0.26); },
     ding: function () { tone(784, 0.09, 'triangle', 0.09, 0); tone(1046, 0.09, 'triangle', 0.09, 0.1); tone(1318, 0.18, 'triangle', 0.09, 0.2); },
@@ -377,6 +382,7 @@ window.PX = (function () {
   }
 
   function musicStart() {
+    if (bgmBlocked) return;
     if (bgmStart()) return;
     if (!ctx || muted || MUS.on) return;
     MUS.on = true;
@@ -394,6 +400,8 @@ window.PX = (function () {
 
   // The per-second tick has to cut through, so the loop drops while it plays.
   function duck(on) {
+    if (bgmBlocked) return;   // the end scene owns the audio
+    if (bgmEl) { try { bgmEl.volume = on ? BGM_DUCK : BGM_VOL; } catch (e) {} }
     if (!MUS.bus || !ctx || !MUS.on) return;
     try {
       MUS.bus.gain.cancelScheduledValues(ctx.currentTime);

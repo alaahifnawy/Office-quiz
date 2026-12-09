@@ -16,6 +16,10 @@ window.FINAL = (function () {
     far: '#4A3178', mid: '#3B2668', near: '#2E1D57', roof: '#241645',
     towerWood: '#8A5A3A', towerWood2: '#6E4429', towerBrick: '#7A4B36', towerBrick2: '#5E3728',
     pigeon: '#9FC6E8', pigeonDark: '#5C7FA8', pigeonWing: '#E8F2FB',
+    // pigeon drawn for the size it is actually shown at: cream body, purple
+    // folded wing, ink outline so the silhouette separates from the sky
+    birdBody: '#FBF3E4', birdWing: '#7C68AE', birdWingL: '#A897D6',
+    birdTail: '#6B5A9E', birdBeak: '#E8A33C',
     cloths: ['#D65A4A', '#4A7BC8', '#4FA46A', '#E8B33C', '#E07FB0'],
     sun: '#FFD98A'
   };
@@ -69,37 +73,64 @@ window.FINAL = (function () {
     return out;
   }
 
-  /* ---------------- pigeon sprite, 5x4 ---------------- */
-  // side-on flying pigeon: body, head, and two swept wings
+  /* ---------------- pigeon sprites ---------------- */
+  // A flying pigeon, side-on with both wings swept up (9x4). Cream on the
+  // indigo sky, so a flock reads as birds instead of dashes.
+  var FLY_RECTS = [
+    [0, 0, 2, 1, C.birdBody], [1, 1, 2, 1, C.birdBody], [2, 2, 2, 1, C.birdBody],
+    [7, 0, 2, 1, C.birdBody], [6, 1, 2, 1, C.birdBody], [5, 2, 2, 1, C.birdBody],
+    [3, 1, 2, 2, C.white], [3, 3, 1, 1, C.birdBody]
+  ];
+  var FLY_W = 9;
+
   function pigeon(x, y, flip) {
     var o = '';
-    var pale = '#CFE4F5', body = C.pigeon, dark = C.pigeonDark, wing = '#F2F8FF';
-    var px = function (dx, dy, w, h, col) { return r(x + (flip ? -dx - w + 7 : dx), y + dy, w, h, col); };
-    o += px(1, 0, 1, 1, wing) + px(5, 0, 1, 1, wing);
-    o += px(1, 1, 2, 1, pale) + px(4, 1, 2, 1, pale);
-    o += px(2, 2, 2, 1, wing) + px(4, 2, 1, 1, wing);
-    o += px(2, 2, 4, 2, body);
-    o += px(3, 3, 3, 1, pale);
-    o += px(1, 3, 2, 1, dark);
-    o += px(5, 1, 2, 2, dark);
-    o += px(6, 2, 1, 1, '#FFFFFF');
+    for (var i = 0; i < FLY_RECTS.length; i++) {
+      var q = FLY_RECTS[i];
+      var dx = flip ? (FLY_W - q[0] - q[2]) : q[0];
+      o += r(x + dx, y + q[1], q[2], q[3], q[4]);
+    }
     return o;
   }
 
+  // A perched pigeon (14x11 including the tail), ink outline, plump cream body,
+  // folded wing, small head with an eye and an orange beak, tail, two legs.
+  // y is the ledge the bird stands on; the sprite is drawn upward from there.
+  var PERCH_RECTS = [
+    // ink silhouette
+    [7, 0, 4, 3, C.ink], [3, 3, 6, 1, C.ink], [2, 4, 8, 1, C.ink], [1, 5, 9, 2, C.ink],
+    [2, 7, 8, 1, C.ink], [3, 8, 6, 1, C.ink], [-2, 6, 4, 2, C.ink],
+    // body
+    [3, 4, 6, 1, C.birdBody], [2, 5, 7, 2, C.birdBody], [3, 7, 6, 1, C.birdBody], [4, 8, 4, 1, C.birdBody],
+    // head: face, then eye and beak
+    [8, 1, 3, 1, C.birdBody], [8, 2, 2, 1, C.birdBody],
+    // folded wing
+    [2, 5, 5, 2, C.birdWing], [2, 5, 5, 1, C.birdWingL], [2, 7, 4, 1, C.birdTail],
+    // tail sticking out behind
+    [-1, 6, 3, 1, C.birdTail],
+    // eye, beak, legs
+    [9, 1, 1, 1, C.ink], [11, 1, 1, 1, C.birdBeak], [4, 9, 1, 2, C.ink], [7, 9, 1, 2, C.ink]
+  ];
+
   function perchPigeon(x, y) {
-    return '<g class="fin-dance" data-px="' + x + '" data-py="' + y + '" transform="translate(' + x + ',' + y + ')">' +
-      r(0, 2, 6, 4, C.pigeon) + r(1, 1, 3, 1, C.pigeon) + r(4, 1, 2, 2, C.pigeonDark) +
-      r(1, 2, 3, 2, C.pigeonWing) + r(0, 6, 1, 1, C.pigeonDark) + r(4, 6, 1, 1, C.pigeonDark) + '</g>';
+    var by = y - 4;   // keep the feet where the old sprite's feet were
+    var o = '<g class="fin-dance" data-px="' + x + '" data-py="' + by + '" transform="translate(' + x + ',' + by + ')">';
+    for (var i = 0; i < PERCH_RECTS.length; i++) {
+      var q = PERCH_RECTS[i];
+      o += r(q[0], q[1], q[2], q[3], q[4]);
+    }
+    return o + '</g>';
   }
 
+  // A V formation: one bird at the point, then pairs trailing back and out.
   function flock(x, y, n, dir, cls) {
     var out = '<g class="fin-flock ' + cls + '"><g transform="translate(' + x + ',' + y + ')">';
-    for (var i = 0; i < n; i++) {
-      var row = Math.floor(i / 2), side = i % 2 ? 1 : -1;
-      out += pigeon(side * row * 7 * dir, row * 5, dir < 0);
+    out += pigeon(0, 0, dir < 0);
+    for (var i = 1; i < n; i++) {
+      var k = Math.ceil(i / 2), side = (i % 2) ? -1 : 1;
+      out += pigeon(-k * 7 * dir, side * k * 4 + ((i * 5) % 3) - 1, dir < 0);
     }
-    out += '</g></g>';
-    return out;
+    return out + '</g></g>';
   }
 
   /* ---------------- skyline ---------------- */
@@ -202,6 +233,7 @@ window.FINAL = (function () {
   function scene(state, host) {
     var players = (state.leaderboard || []).slice(0, 3);
     var s = '<svg class="fin-svg" viewBox="0 0 ' + W + ' ' + H + '" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">';
+    s += '<g class="fin-cam" id="finCam">';
     // banded sky
     var bands = C.sky.length, bh = 178 / bands;
     for (var i = 0; i < bands; i++) s += r(0, Math.round(i * bh), W, Math.ceil(bh) + 1, C.sky[i]);
@@ -238,17 +270,22 @@ window.FINAL = (function () {
       var hx = slot.cx - 12, hy = slot.feet - 30;
       var label = String(p.name || '');
       var pw = Math.max(compact ? 30 : 26, Math.round(label.length * fs * 0.56) + 12);
-      var py = hy - (compact ? 19 : 18);
+      var py = Math.max(0, hy - ph - 5);   // plate floats above the head, never over a face
       s += '<g class="fin-player emote' + (i + 1) + '">' + human(hx, hy, (p && p.name) || ('p' + i), 3) + '</g>';
       s += '<g class="fin-tag"><rect class="fin-plate" x="' + (slot.cx - pw / 2) + '" y="' + py + '" width="' + pw + '" height="' + ph + '" rx="3"/>' +
         '<text class="fin-name" style="font-size:' + fs + 'px" x="' + slot.cx + '" y="' + (py + ph - 4) + '" text-anchor="middle">' + escapeXml(label) + '</text></g>';
     });
-    // poop gag lands on third place
-    s += '<g class="fin-splat" transform="translate(198,39)">' + r(-3, -2, 6, 2, '#FFFFFF') + r(-2, 0, 2, 1, '#FFFFFF') + r(1, 0, 2, 1, '#FFFFFF') + '</g>';
-    s += '<g class="fin-poop">' + r(0, 0, 4, 3, '#FFFFFF') + r(1, 3, 2, 2, '#FFFFFF') + '</g>';
+    // pigeon-poop gag: a bird flies in, drops on third place's head, the splash
+    // shows, and the white blob stays on his head for the rest of the scene
+    s += '<g class="fin-flyer" id="finFlyer" style="display:none">' + pigeon(0, 0, true) + '</g>';
+    s += '<g class="fin-drop" id="finDrop" style="display:none">' + r(0, 0, 3, 3, C.white) + '</g>';
+    s += '<g class="fin-splat2" id="finSplat2" style="display:none">' +
+      r(-6, 0, 12, 2, C.white) + r(-5, -2, 3, 2, C.white) + r(2, -2, 3, 2, C.white) + r(-2, 2, 4, 2, C.white) + '</g>';
+    s += '<g class="fin-poop2" id="finPoop2" style="display:none">' +
+      r(0, 0, 6, 4, C.white) + r(1, 4, 4, 1, C.white) + r(2, 5, 2, 1, C.white) + '</g>';
     // pigeon flocks
     s += flock(70, 30, 7, 1, 'f1') + flock(210, 52, 5, -1, 'f2') + flock(120, 74, 4, 1, 'f3');
-    s += '</svg>';
+    s += '</g></svg>';
     return s;
   }
 
@@ -256,6 +293,7 @@ window.FINAL = (function () {
   var audioEl = null, ctx = null, analyser = null, srcNode = null, data = null;
   var rafId = null, pulse = 0, prevLow = 0, fallbackT = 0;
   var groups = { laundry: [], perched: [] };
+  var gagStart = 0, gagRefs = null;
   var FIN_BPM = 118;          // fallback tempo when there is no analyser
   var FIN_HOP_EVERY = 4;
 
@@ -312,13 +350,62 @@ window.FINAL = (function () {
       var py = Number(g.getAttribute('data-py')) || 0;
       g.setAttribute('transform', 'translate(' + px + ',' + (py - Math.round(pulse * 3)) + ')');
     });
+    camera();
+    gag();
     rafId = requestAnimationFrame(animate);
+  }
+
+  // Smooth push-in on the top three: scale 1 -> 1.55, anchored so the winners sit
+  // in the middle of the frame instead of against the top edge.
+  function camera() {
+    if (!groups.cam) return;
+    var t = (Date.now() - gagStart) / 1000;
+    var k = Math.max(0, Math.min(1, (t - 0.2) / 2.8));
+    k = k * k * (3 - 2 * k);
+    var sc = 1 + 0.55 * k, fx = 174, fy = 0;
+    groups.cam.setAttribute('transform',
+      'translate(' + (fx - fx * sc).toFixed(2) + ',' + (fy - fy * sc).toFixed(2) + ') scale(' + sc.toFixed(3) + ')');
+  }
+
+  // The gag, on a fixed clock so it cannot be missed:
+  // 0.4-1.9s bird flies in and hovers over third place, 2.4-2.9s it drops,
+  // 2.9s the splash hits and the white blob stays on his head, 3.3-4.6s bird leaves.
+  function gag() {
+    var g = gagRefs;
+    if (!g) return;
+    var t = (Date.now() - gagStart) / 1000;
+    var ease = function (u) { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+    var show = function (el, on) { if (el) el.style.display = on ? '' : 'none'; };
+    var at = function (el, x, y) { if (el) el.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')'); };
+    // bird
+    if (t < 0.4 || t > 4.8) { show(g.flyer, false); }
+    else {
+      show(g.flyer, true);
+      var x, y;
+      if (t < 1.9) { var u = ease((t - 0.4) / 1.5); x = 352 - (352 - 198) * u; y = 4 + 10 * u; }
+      else if (t < 3.3) { x = 198; y = 14 + Math.sin(t * 7) * 1.2; }
+      else { var v = ease((t - 3.3) / 1.5); x = 198 - 190 * v; y = 14 - 12 * v; }
+      at(g.flyer, x, y);
+    }
+    // drop, splash, and the blob that stays
+    if (t >= 2.4 && t < 2.95) { var f = (t - 2.4) / 0.55; show(g.drop, true); at(g.drop, 196, 18 + 13 * f); }
+    else show(g.drop, false);
+    var hit = t >= 2.9;
+    show(g.splat2, hit && t < 3.9);
+    show(g.poop2, hit);
+    if (hit) { at(g.splat2, 196, 31); at(g.poop2, 193, 32); }
   }
 
   function startLoop(host) {
     if (rafId) cancelAnimationFrame(rafId);
     groups.laundry = [].slice.call(host.querySelectorAll('.fin-laundry'));
     groups.perched = [].slice.call(host.querySelectorAll('.fin-dance'));
+    groups.cam = host.querySelector('#finCam');
+    gagRefs = {
+      flyer: host.querySelector('#finFlyer'), drop: host.querySelector('#finDrop'),
+      splat2: host.querySelector('#finSplat2'), poop2: host.querySelector('#finPoop2')
+    };
+    gagStart = Date.now();
     rafId = requestAnimationFrame(animate);
   }
 
@@ -326,7 +413,11 @@ window.FINAL = (function () {
     if (!audioEl) { audioEl = new Audio('/audio/final.mp3'); window.__finAudio = audioEl; }
     audioEl.loop = true;
     audioEl.volume = 0.6;
-    var useFallback = function () { if (PX.audio && PX.audio.music) PX.audio.music.start(); };
+    // Only if the end song itself cannot play does the loop come back as a stand-in.
+    var useFallback = function () {
+      if (PX.audio && PX.audio.blockBgm) PX.audio.blockBgm(false);
+      if (PX.audio && PX.audio.music) PX.audio.music.start();
+    };
     audioEl.addEventListener('error', useFallback, { once: true });
     var p = audioEl.play();
     if (p && p.then) p.then(function () { attachAnalyser(audioEl); }).catch(function (e) {
@@ -346,7 +437,10 @@ window.FINAL = (function () {
   }
 
   function mount(host, state) {
-    if (PX.audio && PX.audio.music) PX.audio.music.stop();  // the end song replaces the background loop
+    // The end song is the only music in this scene: kill the background loop and
+    // keep it dead, or unlock() on the play button brings it back underneath.
+    if (PX.audio && PX.audio.blockBgm) PX.audio.blockBgm(true);
+    else if (PX.audio && PX.audio.music) PX.audio.music.stop();
     host.innerHTML = '<div class="fin-wrap">' + scene(state, host) +
       '<button class="btn primary fin-play">دوس تشغيل الصوت</button></div>';
     startLoop(host);
@@ -369,6 +463,7 @@ window.FINAL = (function () {
       window.removeEventListener('oq-mute', onMute);
       if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
       stopMusic();
+      if (PX.audio && PX.audio.blockBgm) PX.audio.blockBgm(false);
       host.innerHTML = '';
     };
   }

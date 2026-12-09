@@ -185,6 +185,9 @@ window.GAME = (function () {
       if (state.phase === 'lobby' && prev !== 'lobby') {
         view.draft = JSON.parse(JSON.stringify(state.quiz || { title: state.title, questions: [] }));
         view.lobbyMounted = false;
+        // the waiting screen is where people scan: show the QR without a click
+        view.qrOpen = true;
+        renderQr();
       }
       if (state.phase !== 'lobby') view.lobbyMounted = false;
       if (!view.draft) view.draft = JSON.parse(JSON.stringify(state.quiz || { title: state.title, questions: [] }));
@@ -462,7 +465,7 @@ window.GAME = (function () {
     function renderReveal(main, state) {
       var isLast = state.index + 1 >= state.total;
       main.innerHTML =
-        '<div class="card panel live">' +
+        '<div class="card panel live reveal">' +
           '<div class="meta"><span class="pill">' + esc(t('question')) + ' ' + (state.index + 1) + ' ' + esc(t('of')) + ' ' + state.total + '</span>' +
           '<span class="spacer"></span>' + answeredPill(state) + '</div>' +
           (winnerText(state) ? '<div class="banner good">' + PX.art.check + esc(t('majority')) + ': ' +
@@ -677,7 +680,7 @@ window.GAME = (function () {
       var mine = state.yourAnswer;
       var mineText = ((state.question.options || []).filter(function (o) { return o.id === mine; })[0] || {}).text || '';
       main.innerHTML =
-        '<div class="card panel live">' +
+        '<div class="card panel live reveal">' +
           '<div class="meta"><span class="pill">' + esc(t('question')) + ' ' + (state.index + 1) + ' ' + esc(t('of')) + ' ' + state.total + '</span></div>' +
           (winnerText(state) ? '<div class="banner good">' + PX.art.check + esc(t('majority')) + ': ' + esc(winnerText(state)) + '</div>' : '') +
           (mine
