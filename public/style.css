@@ -584,3 +584,11 @@ body.is-final .app{padding-top:6px}
   .opts.many .opt .tick{grid-column:3;grid-row:1 / span 2}
   .opts.many .opt .voters{display:none}
 }
+/* the picture and the question read as one block: the question is a big centred
+   line right under the picture, and it takes its height from the picture, never
+   from the cards */
+@media (min-width:900px){
+  .panel.live.many .qtext{text-align:center;font-size:clamp(26px,2.7vw,40px);
+    line-height:1.15;margin:8px 0 10px}
+  .panel.live.many .tv-in img{max-height:min(calc(100vh - 505px),620px)}
+}
