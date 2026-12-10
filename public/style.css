@@ -462,3 +462,32 @@ body.is-final .app{padding-top:6px}
 .word-count{font-size:13px;opacity:.6;margin-inline-start:6px;letter-spacing:0}
 .draw-feed .close{color:#B4761F;font-weight:700}
 .solved-pill{background:#4FA46A;color:#fff;border-color:var(--ink)}
+
+/* ---- vote questions: the choices are the players ---- */
+.card.panel.ready{border-color:var(--purple);box-shadow:6px 6px 0 var(--purple)}
+.ready-title{font-weight:900;font-size:clamp(18px,2vw,24px);color:var(--ink);margin-top:2px}
+.opt .vote-av{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:38px;height:38px;z-index:1}
+.opt .vote-av .pix{width:32px;height:32px;margin:0}
+/* a vote can list the whole room: scroll the list rather than push the timer away */
+.opts.many{max-height:40vh;overflow-y:auto;overscroll-behavior:contain;padding-inline-end:6px}
+@media (min-width:900px){.opts.many{max-height:34vh}}
+.player .opts.many{max-height:38vh}
+/* when the candidate list is long, give it the room: shrink the picture and the
+   tiles so the last row is never hidden behind the action bar */
+.panel.live.many .tv-in img{max-height:min(22vh,200px)}
+.panel.reveal.many .tv-in img{max-height:min(16vh,150px)}
+.opts.many .opt{min-height:50px;padding:8px 12px}
+.opts.many{max-height:30vh}
+@media (min-width:900px){.opts.many{max-height:27vh}}
+.player .opts.many{max-height:40vh}
+.player .panel.live.many .tv-in img{max-height:min(24vh,200px)}
+
+/* the fixed names a vote offers, shown in the host editor */
+.vote-names{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.vote-names .chip{background:var(--lilac);border:3px solid var(--ink);box-shadow:2px 2px 0 var(--ink);
+  padding:3px 8px;font-weight:800;font-size:14px;color:var(--ink);border-radius:4px}
+/* thirteen names read better in three columns on a laptop */
+@media (min-width:900px){
+  .opts.many{grid-template-columns:repeat(3,minmax(0,1fr));max-height:38vh}
+  .panel.live.many .tv-in img{max-height:min(20vh,180px)}
+}

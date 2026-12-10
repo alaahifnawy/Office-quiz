@@ -6,6 +6,48 @@ window.GAME = (function () {
   var t = C.t, esc = C.esc;
   var LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
+  // The office round the host asked for: ten picture questions, and the choices are
+  // the team's own names, exactly as he spelled them.
+  var VOTE_NAMES = ['Nancy', 'Osama', '3ala2', 'Sara', 'Norhan', 'Kamel', 'Hossam',
+    'Amera', 'Hend', '5afef', 'Hagar', 'Shahy', 'Nassar'];
+  var OFFICE_ROUND = [
+    { text: 'مين أكتر موظف عيوط؟', image: '/art/vote/01.jpg' },
+    { text: 'مين أكتر موظف بياكل؟', image: '/art/vote/02.jpg' },
+    { text: 'مين أكتر موظف دمه خفيف؟', image: '/art/vote/03.jpg' },
+    { text: 'مين أكتر موظف مش بيهمه حد؟', image: '/art/vote/04.jpg' },
+    { text: 'أكتر واحد بياخد بريك؟', image: '/art/vote/05.jpg' },
+    { text: 'أكتر موظف مزعج في الشركة؟', image: '/art/vote/06.jpg' },
+    { text: 'أكتر موظف جدع في الشركة؟', image: '/art/vote/07.jpg' },
+    { text: 'أكتر واحد بيسرح في الميتينج؟', image: '/art/vote/08.jpg' },
+    // The salary question is the joke: one option, so the whole room lands on it.
+    { text: 'أكتر واحد بيستنى المرتب؟', image: '/art/vote/09.jpg', only: 'الشركة كلها' },
+    { text: 'أكتر موظف طيب في الشركة؟', image: '/art/vote/10.jpg' },
+    // These five have no picture yet: the round plays them with the question text only,
+    // and a picture can be dropped in later without touching anything else.
+    { text: 'مين ابن الشركة؟', image: null },
+    { text: 'مين أكتر واحد بيسأل بعد الميتينج بيخلص؟', image: null },
+    { text: 'مين أكتر واحد بيعمل نفسه فاهم ويقول أيوة تمام؟', image: null },
+    { text: 'مين أكتر واحد بيجيب حلويات للفريق؟', image: null },
+    { text: 'مين أكتر حد فاشونيستا في نفسه؟', image: null },
+    { text: 'مين أكتر حد عنده فرط حركة؟', image: null },
+    { text: 'مين أكتر حد بيوتر الناس؟', image: null }
+  ];
+
+  // One vote question, ready to edit: the names are the options and nobody types them.
+  function voteQuestion(q) {
+    // `only` replaces the whole name list with a single forced option.
+    var names = q.only ? [q.only] : VOTE_NAMES;
+    return {
+      id: C.uid(), type: 'vote', text: q.text, image: q.image || null, timer: 30,
+      options: names.map(function (n) { return { id: C.uid(), text: n }; })
+    };
+  }
+
+  // A vote lists up to thirteen names, so the badge is a number, not a letter.
+  function badge(i, state) {
+    return isVote(state) ? String(i + 1) : LETTERS[i];
+  }
+
   /* ---------------- timer ---------------- */
 
   var raf = null;
@@ -59,12 +101,23 @@ window.GAME = (function () {
         '<span class="pct">' + pct + '%</span>';
     }
     return '<div class="' + cls + '" data-opt="' + esc(o.id) + '">' + extra +
-      '<span class="letter">' + LETTERS[i] + '</span>' +
+      '<span class="letter">' + badge(i, state) + '</span>' +
       '<span class="lbl" dir="auto">' + esc(o.text) + '</span>' +
       (state.phase === 'reveal' && isWinner(o.id, state) ? '<span class="tick">' + PX.art.check + '</span>' : '') +
       votersHtml(o, state) +
       '</div>';
   }
+
+  function isVote(state) { return !!(state.question && state.question.type === 'vote'); }
+
+  // A vote can list every player, so the list scrolls instead of pushing the
+  // question and the timer off a phone screen.
+  function optsMany(state) {
+    var n = (state.question && state.question.options ? state.question.options.length : 0);
+    return n > 5;
+  }
+
+  function optsClass(state) { return 'opts' + (optsMany(state) ? ' many' : ''); }
 
   function isWinner(id, state) { return (state.winners || []).indexOf(id) !== -1; }
 
@@ -130,7 +183,9 @@ window.GAME = (function () {
 
   function mediaHtml(state) {
     if (!state.question || !state.question.image) return '';
-    return '<div class="tv"><div class="tv-in"><img src="' + esc(state.question.image) + '" alt=""></div></div>';
+    // If the picture is missing the frame removes itself, so the question plays anyway.
+    return '<div class="tv"><div class="tv-in"><img src="' + esc(state.question.image) +
+      '" alt="" onerror="var t=this.closest(\'.tv\');if(t)t.style.display=\'none\'"></div></div>';
   }
 
   function metaHtml(state, extra) {
@@ -246,7 +301,7 @@ window.GAME = (function () {
       var payload = JSON.parse(JSON.stringify(view.draft));
       payload.questions = (payload.questions || []).map(function (q) {
         return {
-          id: q.id, text: q.text, image: q.image || null, timer: q.timer,
+          id: q.id, type: q.type || 'choice', text: q.text, image: q.image || null, timer: q.timer,
           options: (q.options || []).filter(function (o) { return (o.text || '').trim(); })
             .map(function (o) { return { id: o.id, text: o.text }; })
         };
@@ -318,6 +373,16 @@ window.GAME = (function () {
       if (view.lobbyMounted && document.getElementById('editor')) { updateLobbyBits(state); return; }
       var d = view.draft;
       main.innerHTML =
+        '<div class="card panel ready">' +
+          '<div class="row wrap">' +
+            '<div class="grow">' +
+              '<div class="label-sm">' + PX.art.users + ' ' + esc(t('officeRoundKicker')) + '</div>' +
+              '<div class="ready-title" dir="auto">' + esc(t('officeRoundName')) + '</div>' +
+              '<div class="hint" style="margin:2px 0 0">' + esc(t('officeRoundHint')) + '</div>' +
+            '</div>' +
+            '<button class="btn primary" id="officeBtn">' + esc(t('officeRoundBtn')) + '</button>' +
+          '</div>' +
+        '</div>' +
         '<div class="card panel">' +
           '<div class="row wrap">' +
             '<label class="field grow"><span>' + esc(t('quizTitle')) + '</span><input class="input" id="quizTitle" dir="auto"></label>' +
@@ -339,6 +404,16 @@ window.GAME = (function () {
       titleIn.addEventListener('input', function () { d.title = titleIn.value; scheduleSave(); });
 
       document.getElementById('startBtn').addEventListener('click', function () { hostAction('start'); });
+      var officeBtn = document.getElementById('officeBtn');
+      if (officeBtn) officeBtn.addEventListener('click', function () {
+        PX.audio.tap();
+        // Adds the ten questions to the quiz he is building; he presses ابدأ when the
+        // room is in. Existing questions are kept, so a real quiz can follow the round.
+        OFFICE_ROUND.forEach(function (q) { d.questions.push(voteQuestion(q)); });
+        scheduleSave();
+        renderEditor();
+        C.toast(t('officeAdded'));
+      });
       document.getElementById('addQ').addEventListener('click', function () {
         PX.audio.tap();
         d.questions.push({ id: C.uid(), text: '', image: null, timer: 20, options: [{ id: C.uid(), text: '' }, { id: C.uid(), text: '' }] });
@@ -378,8 +453,12 @@ window.GAME = (function () {
           '<button class="btn small ghost" data-act="rmimg"' + (q.image ? '' : ' hidden') + '>' + esc(t('removeImage')) + '</button>' +
           '<img data-prev' + (q.image ? ' src="' + esc(q.image) + '"' : ' hidden') + ' alt="">' +
         '</div></div>' +
-        '<div class="field"><span>' + esc(t('options')) + '</span><div data-opts></div>' +
-          '<button class="btn small ghost" data-act="addopt" style="margin-top:8px">' + esc(t('addOption')) + '</button></div>' +
+        (q.type === 'vote'
+          ? '<div class="field"><span>' + esc(t('voteOptions')) + '</span>' +
+              '<div class="vote-names">' + VOTE_NAMES.map(function (n) { return '<span class="chip" dir="auto">' + esc(n) + '</span>'; }).join('') + '</div>' +
+              '<div class="hint" style="margin:6px 0 0">' + esc(t('voteFixed')) + '</div></div>'
+          : '<div class="field"><span>' + esc(t('options')) + '</span><div data-opts></div>' +
+              '<button class="btn small ghost" data-act="addopt" style="margin-top:8px">' + esc(t('addOption')) + '</button></div>') +
         '<div class="field"><span>' + esc(t('timer')) + '</span>' +
           '<input class="input narrow" type="number" min="5" max="300" step="5" data-f="timer"></div>';
 
@@ -410,6 +489,7 @@ window.GAME = (function () {
 
       function renderOpts() {
         var box = card.querySelector('[data-opts]');
+        if (!box) return;                 // a vote card lists its fixed names instead
         box.innerHTML = '';
         (q.options || []).forEach(function (o, oi) {
           var row = document.createElement('div');
@@ -462,11 +542,11 @@ window.GAME = (function () {
 
     function renderQuestion(main, state) {
       main.innerHTML =
-        '<div class="card panel live' + (state.question.image ? '' : ' no-media') + '">' +
+        '<div class="card panel live' + (state.question.image ? '' : ' no-media') + (optsMany(state) ? ' many' : '') + '">' +
           metaHtml(state, answeredPill(state)) +
           mediaHtml(state) +
           '<h2 class="qtext" dir="auto">' + esc(state.question.text || '') + '</h2>' +
-          '<div class="opts">' + state.question.options.map(function (o, i) { return optionTile(o, i, state); }).join('') + '</div>' +
+          '<div class="' + optsClass(state) + '">' + state.question.options.map(function (o, i) { return optionTile(o, i, state); }).join('') + '</div>' +
           '<div class="row actions">' +
             '<button class="btn primary grow" id="showBtn">' + esc(t('showResults')) + '</button>' +
             '<button class="btn danger" id="endBtn">' + esc(t('endQuiz')) + '</button>' +
@@ -494,14 +574,14 @@ window.GAME = (function () {
     function renderReveal(main, state) {
       var isLast = state.index + 1 >= state.total;
       main.innerHTML =
-        '<div class="card panel live reveal">' +
+        '<div class="card panel live reveal' + (optsMany(state) ? ' many' : '') + '">' +
           '<div class="meta"><span class="pill">' + esc(t('question')) + ' ' + (state.index + 1) + ' ' + esc(t('of')) + ' ' + state.total + '</span>' +
           '<span class="spacer"></span>' + answeredPill(state) + '</div>' +
           (winnerText(state) ? '<div class="banner good">' + PX.art.check + esc(t('majority')) + ': ' +
             esc(winnerText(state)) + '</div>' : '') +
           mediaHtml(state) +
           '<h2 class="qtext" dir="auto">' + esc(state.question.text || '') + '</h2>' +
-          '<div class="opts">' + state.question.options.map(function (o, i) { return optionTile(o, i, state); }).join('') + '</div>' +
+          '<div class="' + optsClass(state) + '">' + state.question.options.map(function (o, i) { return optionTile(o, i, state); }).join('') + '</div>' +
           '<div class="row actions">' +
             '<button class="btn primary grow" id="nextBtn">' + esc(t(isLast ? 'finish' : 'next')) + '</button>' +
             '<button class="btn danger" id="endBtn">' + esc(t('endQuiz')) + '</button>' +
@@ -513,9 +593,18 @@ window.GAME = (function () {
 
     var endSig = null;
     function renderEnded(main, state) {
-      var lb = state.leaderboard || [];
+      // A round made only of votes has no points to rank, so the podium crowns the
+      // names the room voted for, with their vote count instead of a score.
+      var voteRound = !!state.voteRound;
+      var lb = voteRound
+        ? (state.voteTally || []).map(function (v) { return { name: v.name, avatar: null, points: v.votes }; })
+        : (state.leaderboard || []);
+      var scoreOf = function (p) {
+        if (voteRound) return p.points + ' ' + t('votesLabel');
+        return state.scoredQuestions ? p.points + '/' + state.scoredQuestions : p.answered;
+      };
       // the room keeps polling: do not rebuild the scene (and restart its music) on every tick
-      var sig = state.phase + '|' + lb.map(function (p) { return p.name + ':' + p.points; }).join(',');
+      var sig = state.phase + '|' + (voteRound ? 'v' : 'p') + '|' + lb.map(function (p) { return p.name + ':' + p.points; }).join(',');
       if (sig === endSig && main.querySelector('.fin-svg')) return;
       endSig = sig;
       if (window.FINAL) FINAL.stop();
@@ -524,19 +613,19 @@ window.GAME = (function () {
           '<div id="finScene" class="fin-host"></div>' +
           '<div class="fin-hud">' +
             '<div class="fin-float card">' +
-              '<h2 class="h1">' + esc(t('leaderboard')) + '</h2>' +
-              (lb.length ? '<ul class="lb">' + lb.map(function (p, i) {
+              '<h2 class="h1">' + esc(t(voteRound ? 'voteResult' : 'leaderboard')) + '</h2>' +
+              (lb.length ? '<ul class="lb">' + lb.slice(0, voteRound ? 10 : 20).map(function (p, i) {
                 return '<li' + (i === 0 ? ' class="first"' : '') + '><span class="rank">' + (i + 1) + '</span>' +
                   PX.avatarFor(p.avatar || p.name) +
                   '<span class="name" dir="auto">' + esc(p.name) + '</span>' +
-                  '<span class="score">' + (state.scoredQuestions ? p.points + '/' + state.scoredQuestions : p.answered) + '</span></li>';
+                  '<span class="score">' + scoreOf(p) + '</span></li>';
               }).join('') + '</ul>' : '<p class="sub">' + esc(t('nobody')) + '</p>') +
               '<button class="btn primary block" id="resetBtn">' + esc(t('newRound')) + '</button>' +
             '</div>' +
           '</div>' +
         '</div>';
       var finEl = document.getElementById('finScene');
-      if (finEl && window.FINAL) FINAL.mount(finEl, state);
+      if (finEl && window.FINAL) FINAL.mount(finEl, voteRound ? Object.assign({}, state, { leaderboard: lb }) : state);
       document.getElementById('resetBtn').addEventListener('click', function () { hostAction('reset'); });
     }
   }
@@ -670,15 +759,16 @@ window.GAME = (function () {
 
     function renderQuestion(state) {
       main.innerHTML =
-        '<div class="card panel live">' +
+        '<div class="card panel live' + (optsMany(state) ? ' many' : '') + '">' +
           metaHtml(state, '') +
           mediaHtml(state) +
           '<h2 class="qtext" dir="auto">' + esc(state.question.text || '') + '</h2>' +
-          '<div class="opts pick">' + state.question.options.map(function (o, i) {
+          '<div class="' + optsClass(state) + ' pick">' + state.question.options.map(function (o, i) {
             var cls = 'opt';
             if (state.yourAnswer === o.id) cls += ' sel';
             return '<button class="' + cls + '" data-opt="' + esc(o.id) + '"' + (state.yourAnswer ? ' disabled' : '') + '>' +
-              '<span class="letter">' + LETTERS[i] + '</span><span class="lbl" dir="auto">' + esc(o.text) + '</span>' +
+              '<span class="letter">' + badge(i, state) + '</span>' +
+              '<span class="lbl" dir="auto">' + esc(o.text) + '</span>' +
               (state.yourAnswer === o.id ? '<span class="tick">' + PX.art.check + '</span>' : '') + '</button>';
           }).join('') + '</div>' +
           (state.yourAnswer
@@ -718,7 +808,7 @@ window.GAME = (function () {
       var mine = state.yourAnswer;
       var mineText = ((state.question.options || []).filter(function (o) { return o.id === mine; })[0] || {}).text || '';
       main.innerHTML =
-        '<div class="card panel live reveal">' +
+        '<div class="card panel live reveal' + (optsMany(state) ? ' many' : '') + '">' +
           '<div class="meta"><span class="pill">' + esc(t('question')) + ' ' + (state.index + 1) + ' ' + esc(t('of')) + ' ' + state.total + '</span></div>' +
           (winnerText(state) ? '<div class="banner good">' + PX.art.check + esc(t('majority')) + ': ' + esc(winnerText(state)) + '</div>' : '') +
           (mine
@@ -734,7 +824,7 @@ window.GAME = (function () {
             if (isWinner(o.id, state)) cls += ' correct';
             else cls += ' dim';
             return '<div class="' + cls + '"><span class="fill" style="width:' + pct + '%"></span>' +
-              '<span class="letter">' + LETTERS[i] + '</span><span class="lbl" dir="auto">' + esc(o.text) + '</span>' +
+              '<span class="letter">' + badge(i, state) + '</span><span class="lbl" dir="auto">' + esc(o.text) + '</span>' +
               '<span class="pct">' + pct + '%</span>' + votersHtml(o, state) + '</div>';
           }).join('') + '</div>' +
         '</div>';
@@ -743,8 +833,15 @@ window.GAME = (function () {
     var endSig = null;
     function renderEnded(state) {
       var sc = state.yourScore || { points: 0, answered: 0 };
-      var lb = state.leaderboard || [];
-      var sig = state.phase + '|' + lb.map(function (p) { return p.name + ':' + p.points; }).join(',');
+      var voteRound = !!state.voteRound;
+      var lb = voteRound
+        ? (state.voteTally || []).map(function (v) { return { name: v.name, avatar: null, points: v.votes }; })
+        : (state.leaderboard || []);
+      var scoreOf = function (p) {
+        if (voteRound) return p.points + ' ' + t('votesLabel');
+        return state.scoredQuestions ? p.points + '/' + state.scoredQuestions : p.answered;
+      };
+      var sig = state.phase + '|' + (voteRound ? 'v' : 'p') + '|' + lb.map(function (p) { return p.name + ':' + p.points; }).join(',');
       if (sig === endSig && main.querySelector('.fin-svg')) return;
       endSig = sig;
       if (window.FINAL) FINAL.stop();
@@ -754,20 +851,22 @@ window.GAME = (function () {
           '<div class="fin-hud col">' +
             '<div class="fin-float card center">' +
               '<h2 class="h1">' + esc(t('thanks')) + '</h2>' +
-              '<p class="sub">' + esc(t('yourScore')) + ': <b class="big-score">' +
-              (state.scoredQuestions ? sc.points + '/' + state.scoredQuestions : sc.answered) + '</b></p>' +
+              (voteRound
+                ? '<p class="sub">' + esc(t('voteNoPoints')) + '</p>'
+                : '<p class="sub">' + esc(t('yourScore')) + ': <b class="big-score">' +
+                  (state.scoredQuestions ? sc.points + '/' + state.scoredQuestions : sc.answered) + '</b></p>') +
             '</div>' +
-            (lb.length ? '<div class="fin-float card"><h3 class="h1">' + esc(t('leaderboard')) + '</h3><ul class="lb">' +
-              lb.slice(0, 8).map(function (p, i) {
+            (lb.length ? '<div class="fin-float card"><h3 class="h1">' + esc(t(voteRound ? 'voteResult' : 'leaderboard')) + '</h3><ul class="lb">' +
+              lb.slice(0, voteRound ? 10 : 8).map(function (p, i) {
                 return '<li' + (i === 0 ? ' class="first"' : '') + '><span class="rank">' + (i + 1) + '</span>' +
                   PX.avatarFor(p.avatar || p.name) +
                   '<span class="name" dir="auto">' + esc(p.name) + '</span>' +
-                  '<span class="score">' + (state.scoredQuestions ? p.points + '/' + state.scoredQuestions : p.answered) + '</span></li>';
+                  '<span class="score">' + scoreOf(p) + '</span></li>';
               }).join('') + '</ul></div>' : '') +
           '</div>' +
         '</div>';
       var finEl = document.getElementById('finScene');
-      if (finEl && window.FINAL) FINAL.mount(finEl, state);
+      if (finEl && window.FINAL) FINAL.mount(finEl, voteRound ? Object.assign({}, state, { leaderboard: lb }) : state);
     }
   }
 

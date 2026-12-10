@@ -11,18 +11,43 @@ function clean(text, max) {
   return String(text == null ? '' : text).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max || 300);
 }
 
+// Uploaded pictures live under /img/, pictures shipped with the repo under /art/.
+function safeImage(v) {
+  const s = typeof v === 'string' ? v : '';
+  if (!/^\/(?:img|art)\/[A-Za-z0-9._/-]+$/.test(s) || s.indexOf('..') !== -1) return null;
+  return s;
+}
+
 function normQuestion(q) {
   const options = (Array.isArray(q && q.options) ? q.options : [])
     .map((o) => ({ id: clean(o && o.id, 24) || 'o' + newId().slice(0, 6), text: clean(o && o.text, 160) }))
     .filter((o) => o.text)
-    .slice(0, 8);
+    .slice(0, 16);
+  // 'vote' questions have no fixed options: the candidates are the people in the
+  // room, filled in when the question opens.
+  const type = q && q.type === 'vote' ? 'vote' : 'choice';
   return {
     id: clean(q && q.id, 24) || 'q' + newId().slice(0, 6),
+    type,
     text: clean(q && q.text, 400),
-    image: typeof (q && q.image) === 'string' && /^\/img\/[A-Za-z0-9._-]+$/.test(q.image) ? q.image : null,
+    image: safeImage(q && q.image),
     options,
     timer: Math.min(300, Math.max(5, Number(q && q.timer) || 20)),
   };
+}
+
+// The options in play for question i. For a vote that is whoever was in the room
+// when the question opened, kept so the results stay stable while it runs.
+function optionsOf(g, i) {
+  const q = g.quiz.questions[i];
+  if (!q) return [];
+  // A vote that carries its own names (the office round does) uses them; one that
+  // does not falls back to the people in the room, fixed when the question opened.
+  if (q.type === 'vote' && !q.options.length) {
+    const r = g.resolved && g.resolved[i];
+    return (r && r.options) || [];
+  }
+  return q.options;
 }
 
 function normalize(input) {
@@ -49,10 +74,10 @@ function currentQuestion(g) {
 }
 
 function counts(g) {
-  const q = currentQuestion(g);
   const out = {};
-  if (!q) return out;
-  q.options.forEach((o) => { out[o.id] = 0; });
+  const opts = optionsOf(g, g.index);
+  if (!opts.length) return out;
+  opts.forEach((o) => { out[o.id] = 0; });
   const answers = g.answers[g.index] || {};
   Object.keys(answers).forEach((pid) => {
     if (out[answers[pid]] !== undefined) out[answers[pid]] += 1;
@@ -66,7 +91,7 @@ function winnersOf(g, i) {
   const q = g.quiz.questions[i];
   if (!q) return { ids: [], top: 0 };
   const c = {};
-  q.options.forEach((o) => { c[o.id] = 0; });
+  optionsOf(g, i).forEach((o) => { c[o.id] = 0; });
   const answers = g.answers[i] || {};
   Object.keys(answers).forEach((pid) => { if (c[answers[pid]] !== undefined) c[answers[pid]] += 1; });
   let top = 0;
@@ -83,6 +108,8 @@ function scores(g) {
   rows.forEach((r) => { byId[r.id] = r; });
   let scored = 0;
   g.quiz.questions.forEach((q, i) => {
+    // A vote has no right answer, so it neither scores nor takes part in the ranking.
+    if (q.type === 'vote') return;
     const answers = g.answers[i] || {};
     const w = winnersOf(g, i);
     if (w.top > 0) scored += 1;
@@ -104,13 +131,26 @@ function scores(g) {
   return { rows: rank(rows), scored };
 }
 
-function setQuestion(g, i) {
+function setQuestion(room, i) {
+  const g = room.g;
+  const q = g.quiz.questions[i];
   g.index = i;
   g.phase = 'question';
   g.startedAt = Date.now();
   g.starts = g.starts || {};
   g.starts[i] = g.startedAt;
-  g.deadline = g.startedAt + g.quiz.questions[i].timer * 1000;
+  if (q && q.type === 'vote' && !q.options.length) {
+    // A vote that brings no names of its own falls back to the people in the room,
+    // listed in the order they joined.
+    g.resolved = g.resolved || {};
+    const people = Object.keys(room.participants || {})
+      .map((pid) => ({ pid, p: room.participants[pid] }))
+      .sort((a, b) => (a.p.joinedAt || 0) - (b.p.joinedAt || 0));
+    g.resolved[i] = {
+      options: people.map((x) => ({ id: x.pid, text: clean(x.p.name, 60), avatar: x.p.avatar || null })),
+    };
+  }
+  g.deadline = g.startedAt + (q ? q.timer : 20) * 1000;
 }
 
 const actions = {
@@ -118,7 +158,7 @@ const actions = {
     if (!room.g.quiz.questions.length) return { error: 'empty' };
     room.g.answers = {};
     room.g.answerAt = {};
-    setQuestion(room.g, 0);
+    setQuestion(room, 0);
     return {};
   },
   // Time ran out or the host cut it short: answers close, nothing is shown yet.
@@ -142,7 +182,7 @@ const actions = {
       room.g.phase = 'ended';
       room.g.deadline = 0;
     } else {
-      setQuestion(room.g, n);
+      setQuestion(room, n);
     }
     return {};
   },
@@ -159,6 +199,7 @@ const actions = {
     room.g.answers = {};
     room.g.answerAt = {};
     room.g.starts = {};
+    room.g.resolved = {};
     room.participants = {};
     return {};
   },
@@ -182,7 +223,7 @@ function submit(room, pid, optionId) {
   if (g.phase !== 'question') return { error: 'closed' };
   if (Date.now() > g.deadline) return { error: 'closed' };
   const q = g.quiz.questions[g.index];
-  if (!q || !q.options.some((o) => o.id === optionId)) return { error: 'bad_option' };
+  if (!q || !optionsOf(g, g.index).some((o) => o.id === optionId)) return { error: 'bad_option' };
   if (!g.answers[g.index]) g.answers[g.index] = {};
   if (g.answers[g.index][pid] !== undefined) return { ok: true, already: true };
   g.answers[g.index][pid] = optionId;
@@ -221,9 +262,10 @@ function publicState(room, viewer) {
   if (q) {
     state.question = {
       id: q.id,
+      type: q.type,
       text: q.text,
       image: q.image,
-      options: q.options.map((o) => ({ id: o.id, text: o.text })),
+      options: optionsOf(g, g.index).map((o) => ({ id: o.id, text: o.text, avatar: o.avatar || null })),
       timer: q.timer,
     };
     if (g.phase === 'reveal') {
@@ -235,7 +277,7 @@ function publicState(room, viewer) {
       // Who picked what, by name, for the host and for the players.
       const answers = g.answers[g.index] || {};
       const voters = {};
-      q.options.forEach((o) => { voters[o.id] = []; });
+      optionsOf(g, g.index).forEach((o) => { voters[o.id] = []; });
       Object.keys(answers).forEach((pid) => {
         const p = room.participants[pid];
         const opt = answers[pid];
@@ -252,6 +294,23 @@ function publicState(room, viewer) {
     const s = scores(Object.assign({ participants: room.participants }, g));
     state.leaderboard = s.rows.slice(0, 20);
     state.scoredQuestions = s.scored;
+    // Votes are counted separately: how many each name collected across the round.
+    const tally = new Map();
+    g.quiz.questions.forEach((qq, i) => {
+      if (qq.type !== 'vote') return;
+      const opts = optionsOf(g, i);
+      const answers = g.answers[i] || {};
+      Object.keys(answers).forEach((pid) => {
+        const o = opts.find((x) => x.id === answers[pid]);
+        if (o) tally.set(o.text, (tally.get(o.text) || 0) + 1);
+      });
+    });
+    state.voteTally = Array.from(tally.entries())
+      .map(([name, votes]) => ({ name, votes }))
+      .sort((a, b) => b.votes - a.votes || a.name.localeCompare(b.name))
+      .slice(0, 20);
+    // A round with only votes has nothing to rank, so the end screen shows the votes.
+    state.voteRound = s.scored === 0 && state.voteTally.length > 0;
     if (!isHost && viewer && viewer.playerId) {
       const me = s.rows.find((r) => r.id === viewer.playerId);
       state.yourScore = me ? { points: me.points, answered: me.answered } : { points: 0, answered: 0 };
