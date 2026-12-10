@@ -44,6 +44,15 @@ window.GAME_DRAW = (function () {
   }
 
   /* ---------------- canvas ---------------- */
+  // The locked 16-bit palette: eight inks, the last one being the paper itself,
+  // which is what the eraser paints with.
+  var INKS = ['#2E1F4A', '#D65A4A', '#E8843C', '#E8B33C', '#4FA46A', '#4A7BD6', '#6B4BA8', '#FBF3E4'];
+  var PEN = [0.016, 0.032, 0.062];   // pen widths as a share of the canvas width
+  var PAPER = '#FBF3E4';
+
+  function inkOf(i) { return INKS[Math.max(0, Math.min(7, i | 0))] || INKS[0]; }
+  function penOf(i) { return PEN[Math.max(0, Math.min(2, i | 0))] || PEN[1]; }
+
   function paint(canvas, strokes) {
     var ctx = canvas.getContext('2d');
     var dpr = window.devicePixelRatio || 1;
@@ -54,17 +63,18 @@ window.GAME_DRAW = (function () {
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.strokeStyle = '#2E1F4A';
-    ctx.lineWidth = Math.max(3, Math.round(w / 90));
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (var i = 0; i < strokes.length; i++) {
       var s = strokes[i];
-      if (!s || s.length < 4) continue;
+      var pts = s && s.p ? s.p : s;            // older strokes were bare point arrays
+      if (!pts || pts.length < 2) continue;
+      ctx.strokeStyle = s && s.e ? PAPER : inkOf(s && s.c);
+      ctx.lineWidth = Math.max(2, penOf(s && s.w) * w);
       ctx.beginPath();
-      ctx.moveTo((s[0] / 1000) * w, (s[1] / 1000) * h);
-      for (var j = 2; j + 1 < s.length; j += 2) ctx.lineTo((s[j] / 1000) * w, (s[j + 1] / 1000) * h);
-      if (s.length === 2) ctx.lineTo((s[0] / 1000) * w + 0.1, (s[1] / 1000) * h + 0.1);
+      ctx.moveTo((pts[0] / 1000) * w, (pts[1] / 1000) * h);
+      for (var j = 2; j + 1 < pts.length; j += 2) ctx.lineTo((pts[j] / 1000) * w, (pts[j + 1] / 1000) * h);
+      if (pts.length === 2) ctx.lineTo((pts[0] / 1000) * w + 0.1, (pts[1] / 1000) * h + 0.1);
       ctx.stroke();
     }
   }
@@ -74,7 +84,8 @@ window.GAME_DRAW = (function () {
       if (f.sys === 'choosing') return '<li class="sys">' + esc(f.who) + ' بيختار كلمة…</li>';
       if (f.sys === 'drawing') return '<li class="sys">' + esc(f.who) + ' بيبدأ يرسم</li>';
       if (f.sys === 'turnEnd') return '<li class="sys">الكلمة كانت: <b dir="auto">' + esc(f.word || '') + '</b></li>';
-      if (f.correct) return '<li class="ok">✓ ' + esc(f.name) + (f.points ? ' +' + f.points : '') + '</li>';
+      if (f.correct) return '<li class="ok">✓ ' + esc(f.name) + ' خمّنها' + (f.points ? ' <b>+' + f.points + '</b>' : '') + '</li>';
+      if (f.close) return '<li class="close">قريب! <span dir="auto">' + esc(f.text) + '</span></li>';
       return '<li><b>' + esc(f.name) + ':</b> <span dir="auto">' + esc(f.text) + '</span></li>';
     });
     return rows.length ? '<ul class="draw-feed">' + rows.join('') + '</ul>' : '<div class="hint">' + esc('التخمينات هتظهر هنا') + '</div>';
@@ -356,22 +367,60 @@ window.GAME_DRAW = (function () {
       var main = document.getElementById('main');
       var score = myScore(state);
       if (mine) {
+        if (!view.tool) view.tool = { c: 0, w: 1, e: 0 };
         main.innerHTML = '<div class="card panel draw-live">' +
           '<div class="row meta"><span class="pill">' + esc('إنت بترسم') + '</span><span class="pill">' + score + ' ' + esc(t('score')) + '</span>' +
           '<span class="spacer"></span><span class="timer-chip">' + PX.art.clock + '<b id="digits">' + secsLeft(state) + '</b><span class="unit">' + esc(t('sec')) + '</span></span></div>' +
           '<div class="tbar"><i id="tfill"></i></div>' +
           '<div class="word-slots mine" dir="auto">' + esc(state.word || '') + '</div>' +
           canvasHtml() +
-          '<div class="row actions"><button class="btn ghost" id="clearBtn">' + esc('امسح') + '</button>' +
+          '<div class="draw-tools">' +
+          '<div class="inks">' + INKS.slice(0, 7).map(function (col, i) {
+            return '<button class="swatch' + (view.tool.c === i && !view.tool.e ? ' on' : '') + '" data-c="' + i + '" style="background:' + col + '" aria-label="لون"></button>';
+          }).join('') + '</div>' +
+          '<div class="pens">' + PEN.map(function (sz, i) {
+            return '<button class="pen' + (view.tool.w === i ? ' on' : '') + '" data-w="' + i + '"><i style="width:' + Math.round(4 + i * 5) + 'px;height:' + Math.round(4 + i * 5) + 'px"></i></button>';
+          }).join('') + '</div>' +
+          '<button class="tool-btn' + (view.tool.e ? ' on' : '') + '" id="eraserBtn">' + esc('استيكة') + '</button>' +
+          '</div>' +
+          '<div class="row actions">' +
+          '<button class="btn ghost" id="undoBtn">' + esc('تراجع') + '</button>' +
+          '<button class="btn ghost" id="clearBtn">' + esc('امسح الكل') + '</button>' +
           '<button class="btn primary grow" id="doneBtn">' + esc('خلصت') + '</button></div>' +
           '</div>';
         view.canvas = document.getElementById('cv');
         if (!view.local || !view.local.length) {
-          view.local = (state.strokes || []).map(function (st) { return st.slice(); });
+          view.local = (state.strokes || []).map(function (st) {
+            return { c: st.c | 0, w: st.w | 0, e: st.e ? 1 : 0, p: (st.p || []).slice() };
+          });
         }
         view.painted = (state.strokes || []).length;
         paint(view.canvas, view.local);
         wireDrawerCanvas(view.canvas, state);
+        Array.prototype.forEach.call(main.querySelectorAll('.swatch'), function (b) {
+          b.addEventListener('click', function () {
+            view.tool.c = Number(b.getAttribute('data-c')) || 0;
+            view.tool.e = 0;
+            renderDrawing(view.state);
+          });
+        });
+        Array.prototype.forEach.call(main.querySelectorAll('.pen'), function (b) {
+          b.addEventListener('click', function () {
+            view.tool.w = Number(b.getAttribute('data-w')) || 0;
+            renderDrawing(view.state);
+          });
+        });
+        document.getElementById('eraserBtn').addEventListener('click', function () {
+          view.tool.e = view.tool.e ? 0 : 1;
+          renderDrawing(view.state);
+        });
+        document.getElementById('undoBtn').addEventListener('click', function () {
+          if (view.local.length) {
+            view.local.pop();
+            paint(view.canvas, view.local);
+          }
+          send('undo', {});
+        });
         document.getElementById('clearBtn').addEventListener('click', function () {
           view.local = [];
           paint(view.canvas, view.local);
@@ -379,33 +428,45 @@ window.GAME_DRAW = (function () {
         });
         document.getElementById('doneBtn').addEventListener('click', function () { send('done', {}); });
       } else {
+        var solvedNow = !!state.word || (!!view.solvedWord && view.solvedTurn === state.turn);
+        if (state.word) { view.solvedWord = state.word; view.solvedTurn = state.turn; }
         main.innerHTML = '<div class="card panel draw-live">' +
           '<div class="row meta"><span class="pill">' + esc(state.drawerName) + ' بيرسم</span><span class="pill">' + score + ' ' + esc(t('score')) + '</span>' +
           '<span class="spacer"></span><span class="timer-chip">' + PX.art.clock + '<b id="digits">' + secsLeft(state) + '</b><span class="unit">' + esc(t('sec')) + '</span></span></div>' +
           '<div class="tbar"><i id="tfill"></i></div>' +
-          '<div class="word-slots" dir="auto">' + esc(state.mask || '') + '</div>' +
+          '<div class="word-slots' + (solvedNow ? ' mine' : '') + '" dir="auto">' + esc(solvedNow ? (state.word || view.solvedWord) : (state.mask || '')) +
+          (solvedNow ? '' : '<span class="word-count">(' + (state.wordLen || 0) + ')</span>') + '</div>' +
           canvasHtml() +
-          '<div class="row guess-row"><input class="input grow" id="guessIn" dir="auto" placeholder="' + esc('اكتب تخمينك') + '" autocomplete="off">' +
-          '<button class="btn primary" id="guessBtn">' + esc('خمّن') + '</button></div>' +
+          (solvedNow
+            ? '<div class="row"><span class="pill solved-pill">' + esc('خمّنتها، استنى الباقي') + '</span></div>'
+            : '<div class="row guess-row"><input class="input grow" id="guessIn" dir="auto" placeholder="' + esc('اكتب تخمينك') + '" autocomplete="off">' +
+              '<button class="btn primary" id="guessBtn">' + esc('خمّن') + '</button></div>') +
           '<div id="feed">' + feedHtml(state) + '</div>' +
           '</div>';
         view.canvas = document.getElementById('cv');
         view.painted = -1;
         syncCanvas(state);
-        var inp = document.getElementById('guessIn');
-        var submit = function () {
-          var v = (inp.value || '').trim();
-          if (!v) return;
-          inp.value = '';
-          C.connectSend ? null : null;
-          fetch('/api/room/' + code + '/answer', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ pid: pid, optionId: v })
-          }).catch(function () {});
-          PX.audio.tap();
-        };
-        document.getElementById('guessBtn').addEventListener('click', submit);
-        inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+        if (!solvedNow) {
+          var inp = document.getElementById('guessIn');
+          var submit = function () {
+            var v = (inp.value || '').trim();
+            if (!v) return;
+            inp.value = '';
+            fetch('/api/room/' + code + '/answer', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ pid: pid, optionId: v })
+            }).then(function (r) { return r.json(); }).then(function (res) {
+              if (res && res.correct && res.word) {
+                view.solvedWord = res.word;
+                view.solvedTurn = (view.state || {}).turn;
+                renderDrawing(Object.assign({}, view.state, { word: res.word }));
+              }
+            }).catch(function () {});
+            PX.audio.tap();
+          };
+          document.getElementById('guessBtn').addEventListener('click', submit);
+          inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+        }
       }
     }
 
@@ -419,6 +480,7 @@ window.GAME_DRAW = (function () {
 
     function wireDrawerCanvas(canvas, state) {
       var cur = null, lastPaint = 0, lastFlush = 0;
+      if (!view.tool) view.tool = { c: 0, w: 1, e: 0 };
 
       function toNorm(e) {
         var r = canvas.getBoundingClientRect();
@@ -431,7 +493,7 @@ window.GAME_DRAW = (function () {
         if (!view.pending || !view.pending.length) return;
         var pts = view.pending.slice();
         view.pending = [];
-        send('stroke', { points: pts });
+        send('stroke', { points: pts, c: view.tool.c, w: view.tool.w, e: view.tool.e });
       }
 
       // Repaint every local stroke, not just the newest segment: the drawer has to
@@ -441,9 +503,8 @@ window.GAME_DRAW = (function () {
       canvas.addEventListener('pointerdown', function (e) {
         e.preventDefault();
         try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-        cur = [];
         var p = toNorm(e);
-        cur.push(p[0], p[1]);
+        cur = { c: view.tool.c, w: view.tool.w, e: view.tool.e, p: [p[0], p[1]] };
         view.local.push(cur);
         view.pending.push(p[0], p[1]);
         repaintLocal();
@@ -453,7 +514,7 @@ window.GAME_DRAW = (function () {
         if (!cur) return;
         e.preventDefault();
         var p = toNorm(e);
-        cur.push(p[0], p[1]);
+        cur.p.push(p[0], p[1]);
         view.pending.push(p[0], p[1]);
         var now = Date.now();
         if (now - lastPaint > 45) { lastPaint = now; repaintLocal(); }
@@ -506,11 +567,18 @@ window.GAME_DRAW = (function () {
       var phaseChanged = !view.phase || view.phase !== state.phase;
       var prevPhase = view.phase;
       view.phase = state.phase;
+      if (state.phase === 'choosing') { view.solvedWord = ''; view.solvedTurn = null; }
 
       if (state.phase === 'lobby') return renderLobby(state);
       if (state.phase === 'choosing') return renderChoosing(state);
       if (state.phase === 'drawing') {
         if (prevPhase === 'drawing') {
+          // A guesser who just solved has to switch to the word view at once.
+          if (!state.iAmDrawer && !!state.word !== !!view.solvedFlag) {
+            view.solvedFlag = !!state.word;
+            return renderDrawing(state);
+          }
+          view.solvedFlag = !!state.word;
           var d = document.getElementById('digits');
           if (d) d.textContent = secsLeft(state);
           updateTimer(state, 80);

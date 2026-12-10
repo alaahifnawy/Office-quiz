@@ -86,8 +86,50 @@ function normGuess(s) {
     .toLowerCase();
 }
 
-function maskWord(w) {
-  return String(w || '').split('').map((ch) => (ch === ' ' ? '  ' : '_')).join(' ');
+// Letter positions that hints may reveal, in the order they come out. Same rule as
+// skribbl's public rooms: one letter appears with 50s left, another with 25s left,
+// and the word is never fully spelled out before the turn ends.
+function revealPlan(word) {
+  const idx = [];
+  const chars = String(word || '');
+  for (let i = 0; i < chars.length; i++) if (chars[i] !== ' ') idx.push(i);
+  for (let i = idx.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(i + 1);
+    const t = idx[i]; idx[i] = idx[j]; idx[j] = t;
+  }
+  return idx.slice(0, Math.max(0, idx.length - 2));
+}
+
+function hintsFor(msLeft) {
+  if (msLeft <= 25000) return 2;
+  if (msLeft <= 50000) return 1;
+  return 0;
+}
+
+// `_ _ _` with the hinted letters filled in; spaces between words stay wide.
+function maskWord(w, shown) {
+  const chars = String(w || '').split('');
+  const set = shown || [];
+  return chars.map((ch, i) => (ch === ' ' ? '  ' : set.indexOf(i) >= 0 ? ch : '_')).join(' ');
+}
+
+// skribbl flags a guess that is one or two letters off as "close" and only tells
+// the guesser, so nobody else learns from it.
+function editDistance(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  let prev = new Array(n + 1);
+  let cur = new Array(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    cur[0] = i;
+    for (let j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    const t = prev; prev = cur; cur = t;
+  }
+  return prev[n];
 }
 
 // ---------- timing ----------
@@ -106,7 +148,8 @@ function create(title) {
     choices: [],
     deadline: 0,
     startedAt: 0,
-    strokes: [],         // [ [x,y,x,y,...], ... ] normalised 0..1000
+    strokes: [],         // { c: colour, w: size, e: eraser, p: [x,y,x,y,...] } 0..1000
+    reveal: [],          // letter positions the hints may reveal, in order
     feed: [],            // { name, text, correct, at }
     scores: {},
     solved: [],          // pids that guessed this word
@@ -133,6 +176,7 @@ function beginTurn(room, turnIndex) {
     return;
   }
   g.drawer = g.order[turnIndex];
+  g.reveal = [];
   g.choices = pick3(g.used);
   g.phase = 'choosing';
   g.startedAt = Date.now();
@@ -144,9 +188,6 @@ function beginTurn(room, turnIndex) {
 function finishTurn(room, why) {
   const g = room.g;
   if (g.phase !== 'drawing' && g.phase !== 'choosing') return;
-  if (g.phase === 'drawing' && g.drawer && g.solved.length) {
-    g.scores[g.drawer] = (g.scores[g.drawer] || 0) + 15 * g.solved.length;
-  }
   g.phase = 'turnEnd';
   g.deadline = Date.now() + GAP_MS;
   g.feed.push({ name: '', text: '', correct: false, at: Date.now(), sys: 'turnEnd', word: g.word || '', why: why || '' });
@@ -218,6 +259,7 @@ const playerActions = {
     if (g.choices.indexOf(word) < 0) return { error: 'bad_word' };
     g.word = word;
     g.used.push(word);
+    g.reveal = revealPlan(word);
     g.phase = 'drawing';
     g.startedAt = Date.now();
     g.deadline = g.startedAt + TURN_MS;
@@ -225,7 +267,7 @@ const playerActions = {
     g.feed.push({ name: '', text: '', correct: false, at: Date.now(), sys: 'drawing', who: (room.participants[pid] || {}).name || '' });
     return {};
   },
-  // one stroke from the drawer: { pid, points:[x,y,x,y,...] } in 0..1000
+  // one stroke from the drawer: { pid, points:[x,y,x,y,...], c, w, e } in 0..1000
   stroke(room, body) {
     const g = room.g;
     const pid = clean(body && body.pid, 40);
@@ -239,13 +281,24 @@ const playerActions = {
       pts.push(x, y);
     }
     if (pts.length < 2) return { error: 'bad_points' };
-    g.strokes.push(pts);
+    const c = Math.max(0, Math.min(7, Math.round(Number(body && body.c) || 0)));
+    const w = Math.max(0, Math.min(2, Math.round(Number(body && body.w) || 1)));
+    const e = body && body.e ? 1 : 0;
+    g.strokes.push({ c, w, e, p: pts });
     let total = 0;
-    for (const s of g.strokes) total += s.length / 2;
+    for (const s of g.strokes) total += s.p.length / 2;
     while (total > 9000 && g.strokes.length > 1) {
-      total -= g.strokes[0].length / 2;
+      total -= g.strokes[0].p.length / 2;
       g.strokes.shift();
     }
+    return {};
+  },
+  // undo the last stroke, like skribbl's undo button
+  undo(room, body) {
+    const g = room.g;
+    const pid = clean(body && body.pid, 40);
+    if (g.phase !== 'drawing' || pid !== g.drawer) return { error: 'phase' };
+    g.strokes.pop();
     return {};
   },
   clear(room, body) {
@@ -275,23 +328,32 @@ function submit(room, pid, text) {
   const guess = clean(text, 60);
   if (!guess) return { error: 'empty' };
   const name = room.participants[pid].name || '';
-  const correct = normGuess(guess) === normGuess(g.word);
-  if (correct) {
-    const remaining = Math.max(0, g.deadline - Date.now());
-    let pts = Math.round(40 + 60 * (remaining / TURN_MS));
-    if (!g.solved.length) pts += 20;          // first to solve
+  const target = normGuess(g.word);
+  const mine = normGuess(guess);
+  const remaining = Math.max(0, g.deadline - Date.now());
+
+  if (mine && mine === target) {
+    // Skribbl scoring: the earlier you get it, the more you score, so the first
+    // solver always takes the most of the turn.
+    const pts = Math.round(200 + 300 * (remaining / TURN_MS));
     g.solved.push(pid);
     g.scores[pid] = (g.scores[pid] || 0) + pts;
-    g.feed.push({ name, text: '', correct: true, at: Date.now(), points: pts });
-    if (g.solved.length >= Math.max(1, Object.keys(room.participants).length - 1)) {
-      // everyone else has it: give the drawer a moment, then close the turn
-      finishTurn(room, 'all');
+    // the drawer scores on every solver, more if they were quick
+    if (g.drawer) {
+      g.scores[g.drawer] = (g.scores[g.drawer] || 0) + Math.round(60 + 240 * (remaining / TURN_MS));
     }
+    g.feed.push({ name, text: g.word, correct: true, at: Date.now(), points: pts });
+    const others = Object.keys(room.participants).filter((x) => x !== g.drawer).length;
+    if (g.solved.length >= Math.max(1, others)) finishTurn(room, 'all');
+  } else if (mine && editDistance(mine, target) <= (target.length <= 5 ? 1 : 2)) {
+    // private nudge: only the guesser sees "close"
+    g.feed.push({ name, text: guess, correct: false, at: Date.now(), close: true, to: pid });
   } else {
     g.feed.push({ name, text: guess, correct: false, at: Date.now() });
   }
   if (g.feed.length > 80) g.feed.splice(0, g.feed.length - 80);
-  return { ok: true, correct };
+  // the solver gets the word back so their screen can flip to it immediately
+  return { ok: true, correct: mine === target, word: mine === target ? g.word : null };
 }
 
 function onDeadline(room) {
@@ -302,6 +364,7 @@ function onDeadline(room) {
     if (!word) { finishTurn(room, 'timeout'); return; }
     g.word = word;
     g.used.push(word);
+    g.reveal = revealPlan(word);
     g.phase = 'drawing';
     g.startedAt = Date.now();
     g.deadline = g.startedAt + TURN_MS;
@@ -332,7 +395,10 @@ function publicState(room, viewer) {
     };
   });
   const iAmDrawer = !!(myId && myId === g.drawer);
-  const showWord = isHost || iAmDrawer || g.phase === 'turnEnd' || g.phase === 'ended';
+  const solvedMe = !!(myId && g.solved.indexOf(myId) >= 0);
+  const showWord = isHost || iAmDrawer || solvedMe || g.phase === 'turnEnd' || g.phase === 'ended';
+  const msLeft = g.deadline ? Math.max(0, g.deadline - Date.now()) : 0;
+  const shown = g.phase === 'drawing' ? (g.reveal || []).slice(0, hintsFor(msLeft)) : [];
   const state = {
     game: 'draw',
     code: room.code,
@@ -349,11 +415,12 @@ function publicState(room, viewer) {
     iAmDrawer,
     drawerName: g.drawer && room.participants[g.drawer] ? room.participants[g.drawer].name : '',
     word: showWord ? g.word : null,
-    mask: g.word && !showWord ? maskWord(g.word) : null,
+    mask: g.word && !showWord ? maskWord(g.word, shown) : null,
+    revealed: shown.length,
     wordLen: g.word ? g.word.length : 0,
     choices: iAmDrawer && g.phase === 'choosing' ? g.choices : null,
     strokes: g.strokes,
-    feed: g.feed.slice(-40),
+    feed: g.feed.filter((f) => !f.to || f.to === myId || isHost).slice(-40),
     solvedCount: g.solved.length,
     participants: participants,
     players: participants.map((p) => ({ name: p.name, avatar: p.avatar, score: p.score, id: p.id })),
