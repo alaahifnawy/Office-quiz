@@ -99,6 +99,8 @@ window.GAME = (function () {
       else cls += ' dim';
       extra = '<span class="fill" style="width:' + pct + '%"></span>' +
         '<span class="pct">' + pct + '%</span>';
+    } else if (state.host && state.yourAnswer === o.id) {
+      cls += ' sel';        // the host's own pick, shown like a player's
     }
     return '<div class="' + cls + '" data-opt="' + esc(o.id) + '">' + extra +
       '<span class="letter">' + badge(i, state) + '</span>' +
@@ -322,11 +324,11 @@ window.GAME = (function () {
       el.textContent = view.saveState === 'saving' ? t('saving') : view.saveState === 'failed' ? t('saveFailed') : t('saved');
       el.className = 'saveflag ' + view.saveState;
     }
-    function hostAction(action) {
+    function hostAction(action, body) {
       PX.audio.unlock();
       var go = view.dirty && action === 'start' ? saveNow() : Promise.resolve();
       go.then(function () {
-        return C.post('/api/room/' + code + '/' + action, token);
+        return C.post('/api/room/' + code + '/' + action, token, body);
       }).then(function () {
         C.noteOk();
         conn.refresh();
@@ -393,6 +395,11 @@ window.GAME = (function () {
             '<div class="chips" id="chips"></div></div>' +
             '<button class="btn primary" id="startBtn">' + esc(t('start')) + '</button>' +
           '</div>' +
+          '<div class="row wrap lobby-row host-seat">' +
+            '<label class="field grow"><span>' + esc(t('hostPlays')) + '</span>' +
+              '<input class="input" id="hostName" dir="auto" maxlength="40" placeholder="' + esc(t('yourName')) + '"></label>' +
+            '<button class="btn small" id="hostJoinBtn">' + esc(t('hostJoin')) + '</button>' +
+          '</div>' +
           '<div class="hint">' + esc(t('startHint')) + '</div>' +
         '</div>' +
         '<div class="section-head"><h2 class="h2">' + esc(t('questions')) + '</h2></div>' +
@@ -404,6 +411,20 @@ window.GAME = (function () {
       titleIn.addEventListener('input', function () { d.title = titleIn.value; scheduleSave(); });
 
       document.getElementById('startBtn').addEventListener('click', function () { hostAction('start'); });
+
+      // The host plays too: this is their own name and animal, sent as a participant.
+      var hostNameIn = document.getElementById('hostName');
+      hostNameIn.value = C.store.get('hostName.' + code, '') || '';
+      document.getElementById('hostJoinBtn').addEventListener('click', function () {
+        var nm = (hostNameIn.value || '').trim();
+        if (!nm) { C.toast(t('namePh')); return; }
+        var pid = C.store.get('hostPid.' + code, '') || 'h' + Math.random().toString(36).slice(2, 10);
+        var av = C.store.get('avatar', '') || PX.avatars[Math.floor(Math.random() * PX.avatars.length)];
+        C.store.set('hostPid.' + code, pid);
+        C.store.set('hostName.' + code, nm);
+        C.store.set('avatar', av);
+        hostAction('join', { pid: pid, name: nm, avatar: av });
+      });
       var officeBtn = document.getElementById('officeBtn');
       if (officeBtn) officeBtn.addEventListener('click', function () {
         PX.audio.tap();
@@ -554,6 +575,22 @@ window.GAME = (function () {
         '</div>';
       document.getElementById('showBtn').addEventListener('click', function () { hostAction('reveal'); });
       document.getElementById('endBtn').addEventListener('click', function () { hostAction('end'); });
+      // ...and answers like everyone else, without losing those two controls.
+      if (state.hostPid) {
+        main.querySelectorAll('.opt[data-opt]').forEach(function (el) {
+          el.classList.add('pickable');
+          el.addEventListener('click', function () {
+            if (state.yourAnswer) return;
+            PX.audio.tap();
+            C.api('/api/room/' + code + '/answer', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ pid: state.hostPid, optionId: el.getAttribute('data-opt') }),
+            });
+            state.yourAnswer = el.getAttribute('data-opt');
+            el.classList.add('sel');
+          });
+        });
+      }
       runTimer(state, document.getElementById('tfill'), document.getElementById('digits'));
     }
 

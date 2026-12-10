@@ -270,7 +270,8 @@ const server = http.createServer(async (req, res) => {
           const handler = game.actions[action];
           if (!handler) return sendJson(res, 404, { error: 'unknown_action' });
           if (!hostAuth(req, room)) return sendJson(res, 403, { error: 'forbidden' });
-          const body = action === 'quiz' ? JSON.parse((await readBody(req, 500000)) || '{}') : {};
+          const body = (action === 'quiz' || action === 'join')
+            ? JSON.parse((await readBody(req, 500000)) || '{}') : {};
           const result = handler(room, body) || {};
           if (result.error) return sendJson(res, 409, result);
           room.updatedAt = Date.now();

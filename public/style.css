@@ -491,3 +491,7 @@ body.is-final .app{padding-top:6px}
   .opts.many{grid-template-columns:repeat(3,minmax(0,1fr));max-height:38vh}
   .panel.live.many .tv-in img{max-height:min(20vh,180px)}
 }
+/* the host can answer on their own screen */
+.opt.pickable{cursor:pointer}
+.opt.pickable:hover{background:var(--lilac);border-color:var(--purple)}
+.lobby-row.host-seat{margin-top:6px;border-top:3px dashed var(--lilac);padding-top:10px}

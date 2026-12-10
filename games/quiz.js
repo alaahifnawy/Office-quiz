@@ -191,6 +191,18 @@ const actions = {
     room.g.deadline = 0;
     return {};
   },
+  // The host plays too: this registers them as an ordinary participant, so their
+  // answers, points and podium place come from the same code as everyone else's.
+  join(room, body) {
+    const name = clean(body && body.name, 40);
+    if (!name) return { error: 'bad_name' };
+    const pid = clean(body && body.pid, 40) || 'h' + newId().slice(0, 8);
+    room.participants[pid] = {
+      id: pid, name, avatar: clean(body && body.avatar, 12) || null,
+      joinedAt: Date.now(), host: true,
+    };
+    return {};
+  },
   reset(room) {
     room.g.phase = 'lobby';
     room.g.index = -1;
@@ -287,8 +299,13 @@ function publicState(room, viewer) {
       state.voters = voters;
     }
   }
+  const hostPid = Object.keys(room.participants || {}).find((pid) => room.participants[pid].host);
+  if (hostPid) state.hostPid = hostPid;
   if (!isHost && viewer && viewer.playerId) {
     state.yourAnswer = (g.answers[g.index] || {})[viewer.playerId] || null;
+  } else if (isHost && hostPid) {
+    // the host's own pick, so their screen shows what they answered
+    state.yourAnswer = (g.answers[g.index] || {})[hostPid] || null;
   }
   if (g.phase === 'ended') {
     const s = scores(Object.assign({ participants: room.participants }, g));
