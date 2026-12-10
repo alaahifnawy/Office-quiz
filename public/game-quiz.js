@@ -11,17 +11,17 @@ window.GAME = (function () {
   var VOTE_NAMES = ['Nancy', 'Osama', '3ala2', 'Sara', 'Norhan', 'Kamel', 'Hossam',
     'Amera', 'Hend', '5afef', 'Hagar', 'Shahy', 'Nassar'];
   var OFFICE_ROUND = [
-    { text: 'مين أكتر موظف عيوط؟', image: '/art/vote/01.jpg' },
-    { text: 'مين أكتر موظف بياكل؟', image: '/art/vote/02.jpg' },
-    { text: 'مين أكتر موظف دمه خفيف؟', image: '/art/vote/03.jpg' },
-    { text: 'مين أكتر موظف مش بيهمه حد؟', image: '/art/vote/04.jpg' },
+    { text: 'مين أكتر حد عيوط؟', image: '/art/vote/01.jpg' },
+    { text: 'مين أكتر حد بياكل؟', image: '/art/vote/02.jpg' },
+    { text: 'مين أكتر حد دمه خفيف؟', image: '/art/vote/03.jpg' },
+    { text: 'مين أكتر حد مش بيهمه حد؟', image: '/art/vote/04.jpg' },
     { text: 'أكتر واحد بياخد بريك؟', image: '/art/vote/05.jpg' },
-    { text: 'أكتر موظف مزعج في الشركة؟', image: '/art/vote/06.jpg' },
-    { text: 'أكتر موظف جدع في الشركة؟', image: '/art/vote/07.jpg' },
+    { text: 'مين أكتر واحد بيشرب شاي أو قهوة طول اليوم', image: '/art/vote/06.jpg' },
+    { text: 'أكتر حد جدع في الشركة؟', image: '/art/vote/07.jpg' },
     { text: 'أكتر واحد بيسرح في الميتينج؟', image: '/art/vote/08.jpg' },
     // The salary question is the joke: one option, so the whole room lands on it.
     { text: 'أكتر واحد بيستنى المرتب؟', image: '/art/vote/09.jpg', only: 'الشركة كلها' },
-    { text: 'أكتر موظف طيب في الشركة؟', image: '/art/vote/10.jpg' },
+    { text: 'أكتر حد طيب في الشركة؟', image: '/art/vote/10.jpg' },
     // The six memes are the pictures Alaa picked himself, one per question.
     { text: 'مين ابن الشركة؟', image: '/art/vote/meme-q1.jpg' },
     { text: 'مين أكتر واحد بيسأل بعد الميتينج بيخلص؟', image: '/art/vote/meme-q2.jpg' },
