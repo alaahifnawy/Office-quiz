@@ -26,7 +26,7 @@ window.GAME = (function () {
     // and a picture can be dropped in later without touching anything else.
     { text: 'مين ابن الشركة؟', image: '/art/vote/meme-q1.jpg' },
     { text: 'مين أكتر واحد بيسأل بعد الميتينج بيخلص؟', image: '/art/vote/meme-q2.jpg' },
-    { text: 'مين أكتر واحد بيعمل نفسه فاهم ويقول أيوة تمام؟', image: null },
+    { text: 'مين أكتر واحد بيعمل نفسه فاهم ويقول أيوة تمام؟', image: '/art/vote/meme-q3.jpg' },
     { text: 'مين أكتر واحد بيجيب حلويات للفريق؟', image: null },
     { text: 'مين أكتر حد فاشونيستا في نفسه؟', image: null },
     { text: 'مين أكتر حد عنده فرط حركة؟', image: null },
