@@ -405,10 +405,14 @@ body.is-final .app{padding-top:6px}
 /* ---------- home: two games ---------- */
 .game-picker{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
 @media (max-width:600px){ .game-picker{grid-template-columns:1fr} }
-.game-card{border:4px solid var(--ink);background:var(--cream);box-shadow:var(--sh-sm);padding:14px;text-align:center}
+.game-card{border:4px solid var(--ink);background:var(--cream);box-shadow:var(--sh-sm);padding:14px;text-align:center;
+  display:flex;flex-direction:column;height:100%}
 .game-art{font-size:0;line-height:0;margin-bottom:6px}
 .game-art svg{width:44px;height:44px}
-.game-sub{font-size:13px;line-height:1.5;opacity:.85;margin:6px 0 12px}
+.game-sub{font-size:13px;line-height:1.5;opacity:.85;margin:6px 0 12px;flex:1 1 auto}
+/* the two cards must be the same height with the buttons on one baseline,
+   whatever the description length: the button is pinned to the card's floor */
+.game-card .btn{margin-top:auto}
 
 /* ---------- drawing game ---------- */
 .draw-frame{border:5px solid var(--ink);background:#FBF3E4;box-shadow:var(--sh-sm);margin:10px 0;line-height:0}
