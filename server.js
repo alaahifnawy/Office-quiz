@@ -88,11 +88,76 @@ function armTimer(room) {
   const handle = setTimeout(() => {
     const game = gameOf(room);
     game.onDeadline(room);
+    clearBotTimers(room.code);
     room.updatedAt = Date.now();
     save();
     broadcast(room.code);
   }, ms + 40);
   timers.set(room.code, handle);
+}
+
+/* ---------- demo bots ----------
+   A room created with demoBots:true gets seven bot players, and the SERVER itself
+   casts their votes inside the room's own timers. Nothing external has to be alive,
+   no browser, no loop on my machine. The flag is the only way in: a room created
+   without it never gets an automatic vote, so a real office room is untouched. */
+const DEMO_BOT_NAMES = ['Nancy', 'Osama', '3ala2', 'Sara', 'Norhan', 'Kamel', 'Hossam'];
+const DEMO_BOT_AVATARS = ['cat:1', 'cat:2', 'cat:3', 'cat:4', 'cat:1', 'cat:2', 'cat:3'];
+const botTimers = new Map();
+
+function clearBotTimers(code) {
+  const list = botTimers.get(code);
+  if (list) { list.forEach((t) => clearTimeout(t)); botTimers.delete(code); }
+}
+
+function addDemoBots(room) {
+  DEMO_BOT_NAMES.forEach((name, i) => {
+    const pid = 'bot' + (i + 1);
+    room.participants[pid] = {
+      id: pid, name, avatar: DEMO_BOT_AVATARS[i], joinedAt: Date.now(), bot: true,
+    };
+  });
+  room.demo = true;
+}
+
+// 2.5 to 8 seconds after a question opens, the way people actually answer.
+function botDelay() { return 2500 + crypto.randomInt(5500); }
+
+function armBots(room) {
+  clearBotTimers(room.code);
+  if (!room.demo) return;                       // real rooms never get automatic votes
+  const g = room.g;
+  if (!g || g.phase !== 'question') return;
+  const game = gameOf(room);
+  let state;
+  try { state = game.publicState(room, { role: 'host' }); } catch (e) { return; }
+  const options = (state && state.question && state.question.options) || [];
+  if (!options.length) return;
+  const index = g.index;
+  const pids = Object.keys(room.participants).filter((pid) => room.participants[pid].bot);
+  if (!pids.length) return;
+  const pick = () => options[crypto.randomInt(options.length)].id;
+  const stillOpen = () => room.g.phase === 'question' && room.g.index === index;
+  const cast = (pid, optionId) => {
+    if (!stillOpen()) return;
+    const result = gameOf(room).submit(room, pid, optionId);
+    if (process.env.BOT_DEBUG) console.log('[demo-bot]', room.code, pid, optionId, result && result.changed ? 'changed' : 'voted');
+    if (result && result.ok) { room.updatedAt = Date.now(); save(); broadcast(room.code); }
+  };
+  const handles = [];
+  pids.forEach((pid) => {
+    handles.push(setTimeout(() => cast(pid, pick()), botDelay()));
+  });
+  // one bot changes its mind partway through, so the room sees a pick move
+  const changer = pids[crypto.randomInt(pids.length)];
+  const left = Math.max(1500, (g.deadline || Date.now() + 50000) - Date.now());
+  handles.push(setTimeout(() => {
+    if (!stillOpen()) return;
+    const mine = (room.g.answers[index] || {})[changer];
+    const others = options.filter((o) => o.id !== mine);
+    if (others.length) cast(changer, others[crypto.randomInt(others.length)].id);
+  }, Math.round(left * 0.6)));
+  botTimers.set(room.code, handles);
 }
 
 /* ---------- http ---------- */
@@ -164,6 +229,7 @@ const server = http.createServer(async (req, res) => {
           participants: {},
           g: game.create(body.title),
         };
+        if (body.demoBots === true) addDemoBots(room);
         db.rooms[code] = room;
         save();
         return sendJson(res, 200, {
@@ -277,6 +343,7 @@ const server = http.createServer(async (req, res) => {
           room.updatedAt = Date.now();
           save();
           armTimer(room);
+          armBots(room);
           broadcast(room.code);
           return sendJson(res, 200, { ok: true, phase: room.g.phase, index: room.g.index });
         }
