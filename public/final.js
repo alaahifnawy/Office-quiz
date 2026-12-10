@@ -64,19 +64,60 @@ window.FINAL = (function () {
   }
 
   /* ---------------- pigeon sprites ---------------- */
-  // A flying pigeon, side-on with both wings swept up (9x4). Cream on the
-  // indigo sky, so a flock reads as birds instead of dashes.
-  var FLY_RECTS = [
-    [0, 0, 2, 1, C.birdBody], [1, 1, 2, 1, C.birdBody], [2, 2, 2, 1, C.birdBody],
-    [7, 0, 2, 1, C.birdBody], [6, 1, 2, 1, C.birdBody], [5, 2, 2, 1, C.birdBody],
-    [3, 1, 2, 2, C.white], [3, 3, 1, 1, C.birdBody]
+  // Pixel-grid helpers: a sprite is written as rows of characters, and one
+  // char maps to one rect of colour. Same idea as the animal sprites.
+  function gridRects(rows, map) {
+    var out = [];
+    for (var y = 0; y < rows.length; y++) {
+      var row = rows[y];
+      for (var x = 0; x < row.length; x++) {
+        var ch = row.charAt(x);
+        if (ch === '.' || !map[ch]) continue;
+        out.push([x, y, 1, 1, map[ch]]);
+      }
+    }
+    return out;
+  }
+  function drawGrid(rows, map, ox, oy) {
+    var qs = gridRects(rows, map), o = '';
+    ox = ox || 0; oy = oy || 0;
+    for (var i = 0; i < qs.length; i++) o += r(qs[i][0] + ox, qs[i][1] + oy, 1, 1, qs[i][4]);
+    return o;
+  }
+
+  // A flying pigeon, seen from behind with both wings swept up (9x5). Cream
+  // wing surface with a lit leading edge and a purple trailing edge, a cream
+  // body, an ink eye and an orange beak, so the flock keeps its V silhouette
+  // but reads as birds with volume instead of flat dashes.
+  var FLY_ROWS = [
+    'LL.....LL',
+    'LCC...CCL',
+    'LCCCCCCCL',
+    '.WCCECCW.',
+    '...WKW...'
+  ];
+  // The same bird on the down-beat of the wing, so a flock is a mix of two
+  // wing positions instead of one repeated stamp.
+  var FLY_DOWN_ROWS = [
+    '...CCC...',
+    '..CCECC..',
+    '.LCCCCCL.',
+    'LL..W..LL',
+    'L...K...L'
   ];
   var FLY_W = 9;
+  // Two body tones and two wing tones, so no two birds in a row match.
+  var FLY_SETS = [
+    gridRects(FLY_ROWS, { C: C.birdBody, L: '#E6DCF6', W: C.birdWing, K: C.birdBeak, E: C.ink }),
+    gridRects(FLY_DOWN_ROWS, { C: '#F1E6D0', L: '#CBBBE8', W: C.birdWing, K: C.birdBeak, E: C.ink }),
+    gridRects(FLY_ROWS, { C: '#F1E6D0', L: '#CBBBE8', W: C.birdWing, K: C.birdBeak, E: C.ink }),
+    gridRects(FLY_DOWN_ROWS, { C: C.birdBody, L: '#E6DCF6', W: C.birdWing, K: C.birdBeak, E: C.ink })
+  ];
 
-  function pigeon(x, y, flip) {
-    var o = '';
-    for (var i = 0; i < FLY_RECTS.length; i++) {
-      var q = FLY_RECTS[i];
+  function pigeon(x, y, flip, rects) {
+    var qs = rects || FLY_SETS[0], o = '';
+    for (var i = 0; i < qs.length; i++) {
+      var q = qs[i];
       var dx = flip ? (FLY_W - q[0] - q[2]) : q[0];
       o += r(x + dx, y + q[1], q[2], q[3], q[4]);
     }
@@ -116,22 +157,33 @@ window.FINAL = (function () {
   // plank edge always touches the platform under it instead of floating.
   function crate(cx, top, w) {
     var x = cx - w / 2, h = 8, o = '';
-    o += r(x, top, w, h, '#B98A4E');
-    o += r(x, top, w, 1, '#8A6A3A');
-    o += r(x, top + h - 1, w, 1, '#8A6A3A');
-    o += r(x + 1, top + 3, w - 2, 1, '#9E7040');
-    o += r(x + 1, top + 1, 1, h - 2, '#8A6A3A');
-    o += r(x + w - 2, top + 1, 1, h - 2, '#8A6A3A');
+    var ink = '#2E1F4A', dark = '#7A5A31', mid = '#B98A4E', light = '#DCAE6E';
+    o += r(x, top, w, h, mid);                       // face
+    o += r(x, top, w, 1, light);                     // lit top edge
+    o += r(x + 1, top + 3, w - 2, 1, dark);          // plank gap
+    o += r(x + 1, top + h - 2, w - 2, 1, dark);      // shadow under the last plank
+    o += r(x, top, 1, h, ink) + r(x + w - 1, top, 1, h, ink);   // ink sides
+    o += r(x, top + h - 1, w, 1, ink);               // ink base
+    o += r(x + 2, top + 2, 1, 1, ink) + r(x + w - 3, top + 2, 1, 1, ink);  // nails
+    o += r(x + 2, top + 5, 1, 1, light) + r(x + w - 3, top + 5, 1, 1, light);
     return o;
   }
 
   // A V formation: one bird at the point, then pairs trailing back and out.
+  // Each bird is a little bigger or smaller than its neighbours, so the flock
+  // has depth instead of reading as one repeated stamp.
+  var FLY_SIZES = [1, 0.85, 1.1, 0.95];
   function flock(x, y, n, dir, cls) {
     var out = '<g class="fin-flock ' + cls + '"><g transform="translate(' + x + ',' + y + ')">';
-    out += pigeon(0, 0, dir < 0);
+    var put = function (bx, by, i) {
+      var s = FLY_SIZES[i % FLY_SIZES.length];
+      out += '<g transform="translate(' + bx + ',' + by + ') scale(' + s + ')">' +
+        pigeon(0, 0, dir < 0, FLY_SETS[i % FLY_SETS.length]) + '</g>';
+    };
+    put(0, 0, 0);
     for (var i = 1; i < n; i++) {
       var k = Math.ceil(i / 2), side = (i % 2) ? -1 : 1;
-      out += pigeon(-k * 7 * dir, side * k * 4 + ((i * 5) % 3) - 1, dir < 0);
+      put(-k * 8 * dir, side * k * 4 + ((i * 5) % 3) - 1, i);
     }
     return out + '</g></g>';
   }
@@ -155,16 +207,33 @@ window.FINAL = (function () {
     };
     s += pyr(6, 128, 46, 48, C.far);
     s += pyr(44, 140, 34, 36, C.mid);
+    // a few lit windows: warm where a flat is awake, dim where it is dark
+    var windows = function (x, y, w, h, seed) {
+      var o = '';
+      for (var yy = y + 2; yy < y + h - 1; yy += 4) {
+        for (var xx = x + 2; xx < x + w - 2; xx += 4) {
+          var k = (xx * 7 + yy * 13 + seed * 31) % 6;
+          if (k === 0) o += r(xx, yy, 1, 1, '#F5D07E');
+          else if (k === 1) o += r(xx, yy, 1, 1, '#C79A56');
+          else if (k === 3) o += r(xx, yy, 1, 1, '#6A4E9E');
+        }
+      }
+      return o;
+    };
+    var block = function (x, y, w, h, col, seed) {
+      var lit = (col === C.mid) ? '#4E3A7A' : '#3A2A66';
+      return r(x, y, w, h, col) + r(x, y, w, 1, lit) + windows(x, y + 1, w, h - 1, seed);
+    };
     // far blocks
-    s += r(0, 160, 40, base - 160, C.far) + r(34, 152, 26, base - 152, C.far);
-    s += r(86, 148, 34, base - 148, C.mid) + r(118, 156, 30, base - 156, C.far);
-    s += r(200, 150, 40, base - 150, C.mid) + r(238, 144, 26, base - 144, C.far);
-    s += r(262, 152, 58, base - 152, C.mid);
+    s += block(0, 160, 40, base - 160, C.far, 1) + block(34, 152, 26, base - 152, C.far, 2);
+    s += block(86, 148, 34, base - 148, C.mid, 3) + block(118, 156, 30, base - 156, C.far, 4);
+    s += block(200, 150, 40, base - 150, C.mid, 5) + block(238, 144, 26, base - 144, C.far, 6);
+    s += block(262, 152, 58, base - 152, C.mid, 7);
     // minarets
     s += r(178, 116, 5, base - 116, C.mid) + r(176, 112, 9, 4, C.mid) + r(179, 104, 3, 8, C.mid) + r(178, 100, 5, 4, C.mid);
     s += r(248, 124, 4, base - 124, C.far) + r(246, 120, 8, 4, C.far) + r(248, 112, 4, 8, C.far);
     // near rooftops with water tanks and aerials
-    s += r(0, 168, 320, base - 168, C.near);
+    s += r(0, 168, 320, base - 168, C.near) + r(0, 168, 320, 1, '#3A2A66');
     s += r(58, 162, 14, 6, C.near) + r(150, 164, 12, 4, C.near) + r(230, 166, 16, 2, C.near);
     s += r(66, 156, 6, 6, C.roof) + r(67, 154, 4, 2, C.roof);           // water tank
     s += r(236, 158, 7, 6, C.roof) + r(237, 156, 5, 2, C.roof);
@@ -191,21 +260,45 @@ window.FINAL = (function () {
   var PLAT = 120;
   function tower() {
     var s = '';
+    var INK = '#2E1F4A', LIT = '#B07A4E';
     var tiers = [{ y: PLAT + 5, w: 50 }, { y: PLAT + 21, w: 46 }, { y: PLAT + 37, w: 42 }];
+    // brick base: lit top course, ink sides, mortar courses with staggered joints
     s += r(148, GROUND, 52, 22, C.towerBrick);
-    for (var i = 0; i < 8; i++) s += r(150 + i * 6, GROUND + 2, 2, 18, C.towerBrick2);
-    s += r(166, GROUND + 8, 12, 14, C.roof);
-    s += r(146, GROUND - 3, 56, 3, C.towerBrick2);
+    s += r(148, GROUND, 52, 1, LIT);
+    s += r(148, GROUND, 1, 22, INK) + r(199, GROUND, 1, 22, INK);
+    for (var co = 0; co < 3; co++) {
+      s += r(149, GROUND + 5 + co * 6, 50, 1, C.towerBrick2);
+      for (var bj = 0; bj < 6; bj++) {
+        s += r(151 + bj * 8 + (co % 2) * 4, GROUND + 2 + co * 6, 1, 3, C.towerBrick2);
+      }
+    }
+    s += r(166, GROUND + 8, 12, 14, C.roof) + r(166, GROUND + 8, 12, 1, INK);
+    s += r(146, GROUND - 3, 56, 3, C.towerBrick2) + r(146, GROUND - 3, 56, 1, LIT);
     tiers.forEach(function (t, i) {
       var x0 = 174 - t.w / 2;
-      s += r(x0, t.y, 2, 16, C.towerWood);
-      s += r(x0 + t.w - 2, t.y, 2, 16, C.towerWood);
-      for (var k = 0; k < 4; k++) {
-        s += r(x0 - 2, t.y + k * 5, t.w + 4, 1, k % 2 ? C.towerWood2 : C.towerWood);
+      // posts: a lit face on the left, an ink edge on the right
+      [x0, x0 + t.w - 2].forEach(function (px2) {
+        s += r(px2, t.y, 2, 16, C.towerWood);
+        s += r(px2, t.y, 1, 16, LIT);
+        s += r(px2 + 1, t.y, 1, 16, INK);
+      });
+      // spindles between the beams, so each tier reads as a lattice
+      for (var sp = 0; sp < 3; sp++) {
+        var sx = Math.round(x0 + 8 + sp * (t.w - 16) / 2);
+        s += r(sx, t.y, 2, 16, C.towerWood);
+        s += r(sx + 1, t.y, 1, 16, C.towerWood2);
+      }
+      // beams: lit top edge, shaded underside
+      for (var k = 0; k < 3; k++) {
+        var ry = t.y + k * 7;
+        s += r(x0 - 2, ry, t.w + 4, 1, C.towerWood);
+        s += r(x0 - 2, ry + 1, t.w + 4, 1, C.towerWood2);
       }
       if (i < tiers.length - 1) s += r(x0 - 1, t.y + 15, t.w + 2, 2, C.towerWood2);
     });
     s += r(126, PLAT, 96, 5, C.towerWood) + r(126, PLAT, 96, 1, C.towerWood2) + r(126, PLAT + 4, 96, 2, C.towerWood2);
+    for (var pg = 1; pg < 6; pg++) s += r(126 + pg * 16, PLAT + 1, 1, 4, C.towerWood2);   // plank gaps
+    s += r(126, PLAT + 6, 96, 1, 'rgba(36,26,56,0.55)') + r(125, PLAT, 1, 7, 'rgba(36,26,56,0.55)') + r(222, PLAT, 1, 7, 'rgba(36,26,56,0.55)');
     s += r(129, PLAT + 5, 4, 4, C.towerWood2) + r(215, PLAT + 5, 4, 4, C.towerWood2);
     s += perchPigeon(152, tiers[2].y + 2) + perchPigeon(170, tiers[2].y + 3) + perchPigeon(186, tiers[2].y + 2);
     s += perchPigeon(156, tiers[1].y + 2) + perchPigeon(182, tiers[1].y + 3);
@@ -222,11 +315,45 @@ window.FINAL = (function () {
       var cw = 6 + ((seed + i * 7) % 5);
       var cx = x0 + 10 + i * Math.round((x1 - x0 - 24) / n);
       var col = C.cloths[(seed + i) % C.cloths.length];
-      s += r(cx, y + 1, cw, 7 + ((seed + i) % 3), col);
+      var ch2 = 7 + ((seed + i) % 3);
+      s += r(cx, y + 1, cw, ch2, col);
+      s += r(cx, y + 1, 1, ch2, 'rgba(36,26,56,0.55)');                 // ink left edge
+      s += r(cx + cw - 1, y + 1, 1, ch2, 'rgba(36,26,56,0.55)');         // ink right edge
+      s += r(cx, y + ch2, cw, 1, 'rgba(36,26,56,0.55)');                 // ink hem
+      s += r(cx + Math.max(1, Math.round(cw / 2)), y + 1, 1, ch2, 'rgba(36,26,56,0.16)'); // fold
       s += r(cx + 1, y + 1, 1, 2, '#FFFFFF', ' opacity="0.35"');
     }
     return s + '</g>';
   }
+
+  /* ---------------- the pigeon-poop gag sprites ---------------- */
+  // White splash on the head: a shaped burst with a lilac underside and two
+  // drips, a stretched drop for the fall, and the mound it leaves behind.
+  var GAG_COL = { W: '#FFFFFF', w: '#DCD2EC', X: C.ink };
+  var DROP_ROWS = [
+    '.X.',
+    'XWX',
+    'XWX',
+    'XWX',
+    '.X.'
+  ];
+  var SPLASH_ROWS = [
+    '.W.W.W.',
+    'WWWWWWW',
+    '.WWWWW.',
+    '..w.w..',
+    '..w.w..'
+  ];
+  var BLOB_ROWS = [
+    '..WWW....',
+    '.WWWWW...',
+    '.WwWWWW..',
+    'WWWWWWWw.',
+    'WwWWWWWw.',
+    '.wwwww...',
+    'w......W.',
+    'w........'
+  ];
 
   function scene(state, host) {
     var players = (state.leaderboard || []).slice(0, 3);
@@ -247,6 +374,10 @@ window.FINAL = (function () {
     // banded sky: most of the frame
     var bands = C.sky.length, bh = GROUND / bands;
     for (var i = 0; i < bands; i++) s += r(0, Math.round(i * bh), W, Math.ceil(bh) + 1, C.sky[i]);
+    for (var b2 = 1; b2 < bands; b2++) {              // 16-bit dither between bands
+      var by2 = Math.round(b2 * bh);
+      for (var bx = 0; bx < W; bx += 2) s += r(bx + (b2 % 2), by2 - 1, 1, 1, C.sky[b2]);
+    }
     // stars up top
     var stars = [[24, 8], [58, 18], [96, 6], [140, 14], [188, 9], [232, 17], [268, 7], [300, 22], [112, 26], [204, 28]];
     stars.forEach(function (p, k) { if (k % 3 !== 2) s += r(p[0], p[1], 1, 1, C.star); });
@@ -277,7 +408,7 @@ window.FINAL = (function () {
       { cx: 202, feet: PLAT - 8, crates: 1 },    // 2nd, right
       { cx: 146, feet: PLAT - 8, crates: 1 }     // 3rd, left
     ];
-    var HS = 1.5;                          // sprite scale: 16x16 art, 24px on the roof
+    var HS = 1;                            // sprite scale: 24x24 art, 24px on the roof
     var fs = 6.5, ph = 9;
     players.forEach(function (p, i) {
       var slot = slots[i];
@@ -294,16 +425,14 @@ window.FINAL = (function () {
     // pigeon-poop gag: a bird flies in, drops on third place's head, the splash
     // shows, and the white blob stays on his head for the rest of the scene
     s += '<g class="fin-flyer" id="finFlyer" style="display:none">' + pigeon(0, 0, true) + '</g>';
-    s += '<g class="fin-drop" id="finDrop" style="display:none">' + r(0, 0, 3, 3, C.white) + '</g>';
-    s += '<g class="fin-splat2" id="finSplat2" style="display:none">' +
-      r(-6, 0, 12, 2, C.white) + r(-5, -2, 3, 2, C.white) + r(2, -2, 3, 2, C.white) + r(-2, 2, 4, 2, C.white) + '</g>';
-    s += '<g class="fin-poop2" id="finPoop2" style="display:none">' +
-      r(0, 0, 6, 4, C.white) + r(1, 4, 4, 1, C.white) + r(2, 5, 2, 1, C.white) + '</g>';
+    s += '<g class="fin-drop" id="finDrop" style="display:none">' + drawGrid(DROP_ROWS, GAG_COL, -1, -2) + '</g>';
+    s += '<g class="fin-splat2" id="finSplat2" style="display:none">' + drawGrid(SPLASH_ROWS, GAG_COL, -3, -2) + '</g>';
+    s += '<g class="fin-poop2" id="finPoop2" style="display:none">' + drawGrid(BLOB_ROWS, GAG_COL, -4, -4) + '</g>';
     // pigeon flocks
     // the dancing troupe: twelve pigeons that fly from formation to formation
     for (var bi = 0; bi < TROUPE_N; bi++) {
       s += '<g class="fin-troupe" data-i="' + bi + '"><g transform="scale(' + TROUPE_S + ')">' +
-        pigeon(-4, -2, bi % 2 === 0) + '</g></g>';
+        pigeon(-4, -2, bi % 2 === 0, FLY_SETS[bi % FLY_SETS.length]) + '</g></g>';
     }
     s += '</g></svg>';
     return s;
@@ -442,7 +571,7 @@ window.FINAL = (function () {
     var show = function (el, on) { if (el) el.style.display = on ? '' : 'none'; };
     var at = function (el, x, y) { if (el) el.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')'); };
     // bird
-    var TX = 146, TY = PLAT - 32;   // third place: centre x, top of his head
+    var TX = 146, TY = PLAT - 26;   // third place: centre x, the crown of his head
     if (t < 0.4 || t > 4.8) { show(g.flyer, false); }
     else {
       show(g.flyer, true);
@@ -452,13 +581,25 @@ window.FINAL = (function () {
       else { var v = ease((t - 3.3) / 1.5); x = TX + 190 * v; y = 14 - 12 * v; }
       at(g.flyer, x, y);
     }
-    // drop, splash, and the blob that stays
-    if (t >= 2.4 && t < 2.95) { var f = (t - 2.4) / 0.55; show(g.drop, true); at(g.drop, TX - 1, 18 + (TY - 20) * f); }
-    else show(g.drop, false);
+    // the drop falls under gravity and stretches on the way down
+    if (t >= 2.3 && t < 2.95) {
+      var f = (t - 2.3) / 0.65, ff = f * f;
+      show(g.drop, true);
+      if (g.drop) g.drop.setAttribute('transform',
+        'translate(' + (TX - 1) + ',' + (16 + (TY - 18) * ff).toFixed(1) + ') scale(1,' + (1 + 0.55 * f).toFixed(2) + ')');
+    } else show(g.drop, false);
+    // impact: the burst pops with a short overshoot, then the mound it leaves
+    // behind settles on the head a beat later, so the two moments stay distinct
     var hit = t >= 2.9;
-    show(g.splat2, hit && t < 3.9);
-    show(g.poop2, hit);
-    if (hit) { at(g.splat2, TX, TY); at(g.poop2, TX - 3, TY - 4); }
+    if (hit && t < 3.6) {
+      var u = Math.min(1, (t - 2.9) / 0.3);
+      var sc = u < 0.55 ? 0.55 + 0.65 * (u / 0.55) : 1.2 - 0.2 * ((u - 0.55) / 0.45);
+      show(g.splat2, true);
+      if (g.splat2) g.splat2.setAttribute('transform',
+        'translate(' + TX + ',' + (TY - 5) + ') scale(' + sc.toFixed(2) + ')');
+    } else show(g.splat2, false);
+    show(g.poop2, t >= 3.45);
+    if (t >= 3.45) at(g.poop2, TX, TY);
   }
 
   function startLoop(host) {
