@@ -22,7 +22,7 @@ body{
     linear-gradient(rgba(46,31,74,.05) 1px, transparent 1px);
   background-size:16px 16px;
   color:var(--ink);
-  font-family:"Noto Kufi Arabic","Cairo","IBM Plex Sans Arabic","Segoe UI",system-ui,-apple-system,Tahoma,Arial,sans-serif;
+  font-family:"Cairo","Noto Kufi Arabic","IBM Plex Sans Arabic","Segoe UI",system-ui,-apple-system,Tahoma,Arial,sans-serif;
   font-size:16px; line-height:1.6; -webkit-text-size-adjust:100%;
 }
 .app{max-width:1080px;margin:0 auto;padding:14px 14px 48px}

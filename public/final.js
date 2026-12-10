@@ -709,5 +709,15 @@ window.FINAL = (function () {
     };
   }
 
-  return { mount: mount, scene: scene, stop: stopMusic };
+  // Leaving the end screen: silence the song, rewind it so a new round starts it
+  // from the beginning, stop the scene's loop, and hand the background music back.
+  function stopAll() {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    stopMusic();
+    if (audioEl) { try { audioEl.currentTime = 0; } catch (e) {} }
+    if (PX.audio && PX.audio.blockBgm) PX.audio.blockBgm(false);
+    document.body.classList.remove('is-final');
+  }
+
+  return { mount: mount, scene: scene, stop: stopAll };
 })();

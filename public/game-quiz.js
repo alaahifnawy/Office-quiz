@@ -351,6 +351,8 @@ window.GAME = (function () {
       var main = document.getElementById('main');
       if (!main) return;
       stopTimer();
+      // leaving the end screen must silence the end song, or it plays on under the lobby
+      if (state.phase !== 'ended' && window.FINAL && endSig !== null) { FINAL.stop(); endSig = null; }
       if (state.phase === 'lobby') return renderLobby(main, state);
       if (state.phase === 'question') return renderQuestion(main, state);
       if (state.phase === 'locked') return renderLocked(main, state);
@@ -689,7 +691,11 @@ window.GAME = (function () {
         '</div>';
       var finEl = document.getElementById('finScene');
       if (finEl && window.FINAL) FINAL.mount(finEl, voteRound ? Object.assign({}, state, { leaderboard: lb, jointTopCount: jointTie ? jointNames.length : 0 }) : state);
-      document.getElementById('resetBtn').addEventListener('click', function () { hostAction('reset'); });
+      document.getElementById('resetBtn').addEventListener('click', function () {
+        if (window.FINAL) FINAL.stop();   // silence the end song the moment he leaves
+        endSig = null;
+        hostAction('reset');
+      });
     }
   }
 
