@@ -30,7 +30,8 @@ window.GAME = (function () {
     { text: 'مين أكتر واحد بيجيب حلويات للفريق؟', image: null },
     { text: 'مين أكتر حد فاشونيستا في نفسه؟', image: null },
     { text: 'مين أكتر حد عنده فرط حركة؟', image: null },
-    { text: 'مين أكتر حد بيوتر الناس؟', image: null }
+    { text: 'مين أكتر حد بيوتر الناس؟', image: null },
+    { text: 'مين أكتر حد عصبي في الشركة؟', image: '/art/vote/meme-q4.jpg' }
   ];
 
   // One vote question, ready to edit: the names are the options and nobody types them.
