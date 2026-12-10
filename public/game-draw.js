@@ -25,6 +25,15 @@ window.GAME_DRAW = (function () {
       '<div class="tbar"><i id="tfill" style="width:' + (ratio * 100).toFixed(1) + '%;background:' + col + '"></i></div>';
   }
 
+  // One chime each time somebody solves the word. Nothing else in this game makes
+  // a sound except the end scene's song.
+  function solvedChime(view, state) {
+    var n = 0, feed = state.feed || [];
+    for (var i = 0; i < feed.length; i++) if (feed[i] && feed[i].correct) n++;
+    if (view.corrects >= 0 && n > view.corrects) { try { PX.audio.ding(); } catch (e) {} }
+    view.corrects = n;
+  }
+
   // Live timer bar update without rebuilding the screen.
   function updateTimer(state, totalSec) {
     var fill = document.getElementById('tfill');
@@ -75,7 +84,7 @@ window.GAME_DRAW = (function () {
   function mountHost(root, code) {
     var token = C.store.get('token.' + code, null) || new URLSearchParams(location.search).get('t') || '';
     var joinUrl = location.origin + '/r/' + code;
-    var qrOpen = true, view = { state: null, endSig: '', canvas: null, painted: -1 };
+    var qrOpen = true, view = { state: null, endSig: '', canvas: null, painted: -1, corrects: -1 };
 
     root.innerHTML = C.topbar(code, '<button class="icon-btn wide" id="qrBtn">QR</button>') +
       '<div id="qrPanel"></div><div id="main"></div>';
@@ -203,6 +212,7 @@ window.GAME_DRAW = (function () {
 
     function render(state) {
       view.state = state;
+      solvedChime(view, state);
       var main = document.getElementById('main');
       if (!main) return;
       if (state.phase !== 'lobby' && qrOpen) { qrOpen = false; renderQr(); }
@@ -216,6 +226,7 @@ window.GAME_DRAW = (function () {
     var conn = C.connect({ code: code, role: 'host', token: token }, function (state) {
       var prev = view.state;
       if (prev && prev.phase === 'drawing' && state.phase === 'drawing') {
+        solvedChime(view, state);
         // cheap path: keep the canvas and the clock live without rebuilding
         var d = document.getElementById('digits');
         if (d) d.textContent = secsLeft(state);
@@ -245,7 +256,7 @@ window.GAME_DRAW = (function () {
     C.store.set('pid', pid);
     var name = C.store.get('name', '') || '';
     var avatar = C.store.get('avatar', '') || randomAvatar();
-    var view = { state: null, joined: false, canvas: null, local: [], painted: -1, pending: [], flushT: null, drawing: false, endSig: '' };
+    var view = { state: null, joined: false, canvas: null, local: [], painted: -1, pending: [], flushT: null, drawing: false, endSig: '', corrects: -1 };
 
     function send(path, body) {
       body = body || {};
@@ -489,6 +500,7 @@ window.GAME_DRAW = (function () {
     }
 
     function render(state) {
+      solvedChime(view, state);
       var main = document.getElementById('main');
       if (!main) return;
       var phaseChanged = !view.phase || view.phase !== state.phase;

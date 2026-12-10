@@ -227,7 +227,8 @@ window.PX = (function () {
         if (AC) ctx = new AC();
       }
       if (ctx && ctx.state === 'suspended') ctx.resume();
-      if (ctx && !muted) musicStart();
+      // No music here on purpose: the home page, the lobby and the join screens are
+      // silent. Only the end scene starts the song, from final.js.
     } catch (e) {}
   }
 
@@ -255,7 +256,7 @@ window.PX = (function () {
     setMuted: function (v) {
       muted = !!v;
       try { localStorage.setItem('oq.muted', muted ? '1' : '0'); } catch (e) {}
-      if (muted) musicStop(); else musicStart();
+      if (muted) musicStop();   // unmuting never starts music; only the end scene does
     },
     toggle: function () { audio.setMuted(!muted); return muted; },
     tick: function (urgent) {
@@ -263,6 +264,8 @@ window.PX = (function () {
       setTimeout(function () { duck(false); }, 200);
       tone(urgent ? 1046 : 784, 0.045, 'square', urgent ? 0.075 : 0.05);
     },
+    // Only final.js may start this: it is the end scene's fallback if its own track
+    // will not load. Nothing else in the app starts the loop.
     music: { start: musicStart, stop: musicStop },
     // The end scene calls this so the background loop cannot come back under the
     // end song, not even from unlock() on the tap-to-play button or the mute toggle.
