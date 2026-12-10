@@ -22,15 +22,12 @@ window.GAME = (function () {
     // The salary question is the joke: one option, so the whole room lands on it.
     { text: 'أكتر واحد بيستنى المرتب؟', image: '/art/vote/09.jpg', only: 'الشركة كلها' },
     { text: 'أكتر موظف طيب في الشركة؟', image: '/art/vote/10.jpg' },
-    // These five have no picture yet: the round plays them with the question text only,
-    // and a picture can be dropped in later without touching anything else.
+    // The six memes are the pictures Alaa picked himself, one per question.
     { text: 'مين ابن الشركة؟', image: '/art/vote/meme-q1.jpg' },
     { text: 'مين أكتر واحد بيسأل بعد الميتينج بيخلص؟', image: '/art/vote/meme-q2.jpg' },
     { text: 'مين أكتر واحد بيعمل نفسه فاهم ويقول أيوة تمام؟', image: '/art/vote/meme-q3.jpg' },
-    { text: 'مين أكتر واحد بيجيب حلويات للفريق؟', image: null },
-    { text: 'مين أكتر حد فاشونيستا في نفسه؟', image: null },
-    { text: 'مين أكتر حد عنده فرط حركة؟', image: null },
-    { text: 'مين أكتر حد بيوتر الناس؟', image: null },
+    { text: 'مين أكتر حد فاشونيستا في نفسه؟', image: '/art/vote/meme-q6.jpg' },
+    { text: 'مين أكتر حد بيوتركم', image: '/art/vote/meme-q5.jpg' },
     { text: 'مين أكتر حد عصبي في الشركة؟', image: '/art/vote/meme-q4.jpg' }
   ];
 
