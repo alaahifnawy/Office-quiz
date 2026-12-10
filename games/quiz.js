@@ -4,6 +4,7 @@
 // can be added by writing a module with the same shape and registering it.
 
 const crypto = require('crypto');
+const { rank } = require('./rank');
 const newId = () => crypto.randomBytes(6).toString('hex');
 
 function clean(text, max) {
@@ -37,6 +38,8 @@ function create(title) {
     startedAt: 0,
     deadline: 0,
     answers: {},      // { [questionIndex]: { [participantId]: optionId } }
+    answerAt: {},     // { [questionIndex]: { [participantId]: timestamp } }
+    starts: {},       // { [questionIndex]: timestamp } the question opened
   };
 }
 
@@ -74,7 +77,7 @@ function winnersOf(g, i) {
 function scores(g) {
   const rows = Object.keys(g.participants || {}).map((pid) => ({
     id: pid, name: g.participants[pid].name, avatar: g.participants[pid].avatar || null,
-    points: 0, answered: 0,
+    points: 0, answered: 0, ms: 0, joinedAt: g.participants[pid].joinedAt || 0,
   }));
   const byId = {};
   rows.forEach((r) => { byId[r.id] = r; });
@@ -83,21 +86,30 @@ function scores(g) {
     const answers = g.answers[i] || {};
     const w = winnersOf(g, i);
     if (w.top > 0) scored += 1;
+    const openedAt = (g.starts && g.starts[i]) || g.startedAt || 0;
+    const at = (g.answerAt && g.answerAt[i]) || {};
     Object.keys(answers).forEach((pid) => {
       const row = byId[pid];
       if (!row) return;
       row.answered += 1;
-      if (w.ids.indexOf(answers[pid]) !== -1) row.points += 1;
+      if (w.ids.indexOf(answers[pid]) !== -1) {
+        row.points += 1;
+        // total response time over the answers that actually scored
+        const when = at[pid] || openedAt;
+        row.ms += Math.max(0, when - openedAt);
+      }
     });
   });
-  rows.sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-  return { rows, scored };
+  rows.forEach((r) => { if (!r.points) r.ms = -1; });   // no scoring answer: no time to compare
+  return { rows: rank(rows), scored };
 }
 
 function setQuestion(g, i) {
   g.index = i;
   g.phase = 'question';
   g.startedAt = Date.now();
+  g.starts = g.starts || {};
+  g.starts[i] = g.startedAt;
   g.deadline = g.startedAt + g.quiz.questions[i].timer * 1000;
 }
 
@@ -105,6 +117,7 @@ const actions = {
   start(room) {
     if (!room.g.quiz.questions.length) return { error: 'empty' };
     room.g.answers = {};
+    room.g.answerAt = {};
     setQuestion(room.g, 0);
     return {};
   },
@@ -144,6 +157,8 @@ const actions = {
     room.g.startedAt = 0;
     room.g.deadline = 0;
     room.g.answers = {};
+    room.g.answerAt = {};
+    room.g.starts = {};
     room.participants = {};
     return {};
   },
@@ -171,6 +186,9 @@ function submit(room, pid, optionId) {
   if (!g.answers[g.index]) g.answers[g.index] = {};
   if (g.answers[g.index][pid] !== undefined) return { ok: true, already: true };
   g.answers[g.index][pid] = optionId;
+  if (!g.answerAt) g.answerAt = {};
+  if (!g.answerAt[g.index]) g.answerAt[g.index] = {};
+  g.answerAt[g.index][pid] = Date.now();
   return { ok: true };
 }
 

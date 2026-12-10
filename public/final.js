@@ -363,7 +363,9 @@ window.FINAL = (function () {
     if (asp < 1.2) {                 // portrait phone: keep the stage centred, add sky and street
       var vw2 = 150, vh2 = Math.round(vw2 / asp);
       vb.x = 174 - vw2 / 2; vb.w = vw2;
-      vb.h = vh2; vb.y = GROUND - Math.round(vh2 * 0.62);
+      // 0.70 of the frame above the street instead of 0.62: the dancing flock needs
+      // the extra sky or its top lobe sits against the top edge on a phone.
+      vb.h = vh2; vb.y = GROUND - Math.round(vh2 * 0.70);
     }
     var s = '<svg class="fin-svg" viewBox="' + vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h +
       '" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">';

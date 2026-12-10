@@ -4,6 +4,7 @@
 // the drawer's word pick and the live canvas strokes (those are not host-only).
 
 const crypto = require('crypto');
+const { rank } = require('./rank');
 
 function clean(text, max) {
   return String(text == null ? '' : text).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max || 300);
@@ -152,6 +153,7 @@ function create(title) {
     reveal: [],          // letter positions the hints may reveal, in order
     feed: [],            // { name, text, correct, at }
     scores: {},
+    solvedMs: {},        // { pid: total ms spent before each correct guess }
     solved: [],          // pids that guessed this word
     used: [],            // words already played
     round: 1,
@@ -205,6 +207,7 @@ const actions = {
     g.order.forEach((p) => { g.scores[p] = 0; });
     g.feed = [];
     g.used = [];
+    g.solvedMs = {};
     g.round = 1;
     beginTurn(room, 0);
     return {};
@@ -242,6 +245,7 @@ const actions = {
     g.feed = [];
     g.scores = {};
     g.solved = [];
+    g.solvedMs = {};
     room.participants = {};
     return {};
   },
@@ -336,6 +340,8 @@ function submit(room, pid, text) {
     // Skribbl scoring: the earlier you get it, the more you score, so the first
     // solver always takes the most of the turn.
     const pts = Math.round(200 + 300 * (remaining / TURN_MS));
+    g.solvedMs = g.solvedMs || {};
+    g.solvedMs[pid] = (g.solvedMs[pid] || 0) + Math.max(0, Date.now() - (g.startedAt || Date.now()));
     g.solved.push(pid);
     g.scores[pid] = (g.scores[pid] || 0) + pts;
     // the drawer scores on every solver, more if they were quick
@@ -389,6 +395,8 @@ function publicState(room, viewer) {
       name: p.name,
       avatar: p.avatar || null,
       score: g.scores[pid] || 0,
+      ms: (g.solvedMs && g.solvedMs[pid]) || -1,
+      joinedAt: p.joinedAt || 0,
       solved: g.solved.indexOf(pid) >= 0,
       drawn: g.order.length ? (idx >= 0 && idx < g.turn) : false,
       isDrawer: pid === g.drawer,
@@ -423,6 +431,12 @@ function publicState(room, viewer) {
     feed: g.feed.filter((f) => !f.to || f.to === myId || isHost).slice(-40),
     solvedCount: g.solved.length,
     participants: participants,
+    // Same ranking rule as the quiz, ranked here on the server so the host and every
+    // phone show one identical order.
+    leaderboard: rank(participants.map((p) => ({
+      id: p.id, name: p.name, avatar: p.avatar, points: p.score, score: p.score,
+      ms: p.ms, joinedAt: p.joinedAt,
+    }))),
     players: participants.map((p) => ({ name: p.name, avatar: p.avatar, score: p.score, id: p.id })),
   };
   if (me && !isHost) state.meName = me.name;

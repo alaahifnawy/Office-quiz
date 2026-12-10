@@ -201,7 +201,7 @@ window.GAME_DRAW = (function () {
     }
 
     function renderEnded(main, state) {
-      var lb = (state.participants || []).slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
+      var lb = (state.leaderboard || state.participants || []).slice();
       var sig = 'end|' + lb.map(function (p) { return p.name + ':' + p.score; }).join(',');
       if (sig === view.endSig && main.querySelector('.fin-svg')) return;
       view.endSig = sig;
@@ -543,7 +543,7 @@ window.GAME_DRAW = (function () {
     }
 
     function renderEnded(state) {
-      var lb = (state.participants || []).slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
+      var lb = (state.leaderboard || state.participants || []).slice();
       var sig = 'end|' + lb.map(function (p) { return p.name + ':' + p.score; }).join(',');
       if (sig === view.endSig) return;
       view.endSig = sig;
