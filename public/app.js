@@ -83,6 +83,7 @@ window.CORE = (function () {
     voteFixed: { ar: 'سؤال تصويت: الكل يصوّت لواحد من الأسماء دي، ومفيش إجابة صح ولا غلط.', en: 'A vote: everyone picks one of these names, with no right or wrong answer.' },
     voteResult: { ar: 'نتيجة التصويت', en: 'Vote result' },
     votesLabel: { ar: 'صوت', en: 'votes' },
+    canChange: { ar: 'تقدر تغيّر اختيارك لحد ما التايمر يخلص. اختيارك مش ظاهر لحد.', en: 'You can change your pick until the timer ends. Nobody can see it.' },
     hostPlays: { ar: 'أنت كمان بتلعب', en: 'You play too' },
     hostJoin: { ar: 'انضم كلاعب', en: 'Join as a player' },
     voteNoPoints: { ar: 'الجولة دي تصويت، مفيش نقط. شكرًا للمشاركة!', en: 'This round was a vote, so no points. Thanks for playing!' },

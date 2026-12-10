@@ -38,7 +38,7 @@ window.GAME = (function () {
     // `only` replaces the whole name list with a single forced option.
     var names = q.only ? [q.only] : VOTE_NAMES;
     return {
-      id: C.uid(), type: 'vote', text: q.text, image: q.image || null, timer: 30,
+      id: C.uid(), type: 'vote', text: q.text, image: q.image || null, timer: 50,
       options: names.map(function (n) { return { id: C.uid(), text: n }; })
     };
   }
@@ -580,13 +580,15 @@ window.GAME = (function () {
         main.querySelectorAll('.opt[data-opt]').forEach(function (el) {
           el.classList.add('pickable');
           el.addEventListener('click', function () {
-            if (state.yourAnswer) return;
+            var id = el.getAttribute('data-opt');
+            if (state.yourAnswer === id) return;
             PX.audio.tap();
             C.api('/api/room/' + code + '/answer', {
               method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ pid: state.hostPid, optionId: el.getAttribute('data-opt') }),
+              body: JSON.stringify({ pid: state.hostPid, optionId: id }),
             });
-            state.yourAnswer = el.getAttribute('data-opt');
+            state.yourAnswer = id;
+            main.querySelectorAll('.opt[data-opt]').forEach(function (x) { x.classList.remove('sel'); });
             el.classList.add('sel');
           });
         });
@@ -803,24 +805,25 @@ window.GAME = (function () {
           '<div class="' + optsClass(state) + ' pick">' + state.question.options.map(function (o, i) {
             var cls = 'opt';
             if (state.yourAnswer === o.id) cls += ' sel';
-            return '<button class="' + cls + '" data-opt="' + esc(o.id) + '"' + (state.yourAnswer ? ' disabled' : '') + '>' +
+            return '<button class="' + cls + '" data-opt="' + esc(o.id) + '">' +
               '<span class="letter">' + badge(i, state) + '</span>' +
               '<span class="lbl" dir="auto">' + esc(o.text) + '</span>' +
               (state.yourAnswer === o.id ? '<span class="tick">' + PX.art.check + '</span>' : '') + '</button>';
           }).join('') + '</div>' +
-          (state.yourAnswer
-            ? '<div class="banner good">' + PX.art.check + esc(t('locked')) + '</div>'
-            : '<div class="hint">' + esc(t('pickOne')) + '</div>') +
+          '<div class="hint" id="pickHint">' + esc(t(state.yourAnswer ? 'canChange' : 'pickOne')) + '</div>' +
         '</div>';
 
       main.querySelectorAll('[data-opt]').forEach(function (b) {
         b.addEventListener('click', function () {
-          if (state.yourAnswer) return;
+          var id = b.getAttribute('data-opt');
+          if (state.yourAnswer === id) return;
           PX.audio.tap();
-          view.conn.send({ type: 'answer', optionId: b.getAttribute('data-opt') });
-          state.yourAnswer = b.getAttribute('data-opt');
-          main.querySelectorAll('[data-opt]').forEach(function (x) { x.disabled = true; });
+          view.conn.send({ type: 'answer', optionId: id });   // the newest pick replaces the old one
+          state.yourAnswer = id;
+          main.querySelectorAll('[data-opt]').forEach(function (x) { x.classList.remove('sel'); });
           b.classList.add('sel');
+          var hint = document.getElementById('pickHint');
+          if (hint) hint.textContent = t('canChange');
         });
       });
 
@@ -893,7 +896,8 @@ window.GAME = (function () {
                 : '<p class="sub">' + esc(t('yourScore')) + ': <b class="big-score">' +
                   (state.scoredQuestions ? sc.points + '/' + state.scoredQuestions : sc.answered) + '</b></p>') +
             '</div>' +
-            (lb.length ? '<div class="fin-float card"><h3 class="h1">' + esc(t(voteRound ? 'voteResult' : 'leaderboard')) + '</h3><ul class="lb">' +
+            (lb.length ? '<div class="fin-float card"><h3 class="h1">' + esc(t(voteRound ? 'voteResult' : 'leaderboard')) + '</h3>' +
+              '<ul class="lb">' +
               lb.slice(0, voteRound ? 10 : 8).map(function (p, i) {
                 return '<li' + (i === 0 ? ' class="first"' : '') + '><span class="rank">' + (i + 1) + '</span>' +
                   PX.avatarFor(p.avatar || p.name) +

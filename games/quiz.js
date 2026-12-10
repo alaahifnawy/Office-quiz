@@ -237,12 +237,14 @@ function submit(room, pid, optionId) {
   const q = g.quiz.questions[g.index];
   if (!q || !optionsOf(g, g.index).some((o) => o.id === optionId)) return { error: 'bad_option' };
   if (!g.answers[g.index]) g.answers[g.index] = {};
-  if (g.answers[g.index][pid] !== undefined) return { ok: true, already: true };
+  // Changing your mind is allowed for as long as the question runs: the newest pick
+  // replaces the old one, so only one answer per person is ever counted.
+  const changed = g.answers[g.index][pid] !== undefined;
   g.answers[g.index][pid] = optionId;
   if (!g.answerAt) g.answerAt = {};
   if (!g.answerAt[g.index]) g.answerAt[g.index] = {};
   g.answerAt[g.index][pid] = Date.now();
-  return { ok: true };
+  return { ok: true, changed };
 }
 
 function publicState(room, viewer) {
