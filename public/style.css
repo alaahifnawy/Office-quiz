@@ -364,6 +364,12 @@ body.is-final .app{padding-top:6px}
   .qr-panel .grow{flex:1;min-width:0}
   .qr-panel .join-line{font-size:15px}
 }
+.panel.live .tv-in img{max-height:min(38vh,340px)}
+/* A question with no image used to leave the bottom of the laptop screen
+   empty; centre it and let the text and tiles grow into the space. */
+.panel.live.no-media{min-height:min(74vh,620px);display:flex;flex-direction:column;justify-content:center}
+.panel.live.no-media .qtext{font-size:clamp(26px,3.2vw,42px)}
+.panel.live.no-media .opt{padding:26px 18px;font-size:clamp(17px,1.5vw,24px)}
 .panel.reveal .tv-in img{max-height:min(26vh,240px)}
 @media (min-width:820px) and (max-height:880px){
   .tv-in img{max-height:min(28vh,250px)}
@@ -378,3 +384,9 @@ body.is-final .app{padding-top:6px}
 }
 
 
+
+/* ---------- phone: the results should fit one screen ---------- */
+@media (max-width:600px){
+  .panel.reveal .tv-in img{max-height:min(18vh,150px)}
+  .panel.reveal .qtext{font-size:19px;margin:6px 0}
+}

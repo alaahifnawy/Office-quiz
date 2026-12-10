@@ -214,6 +214,11 @@ window.GAME = (function () {
         renderQr();
       }
       if (state.phase !== 'lobby') view.lobbyMounted = false;
+      // The join QR is only needed while people are arriving. Once the quiz is
+      // running it costs a third of the laptop screen and pushes the question
+      // and the options off the fold, so fold it away; the QR button in the
+      // top bar brings it back at any time.
+      if (state.phase !== 'lobby' && view.qrOpen) { view.qrOpen = false; renderQr(); }
       if (!view.draft) view.draft = JSON.parse(JSON.stringify(state.quiz || { title: state.title, questions: [] }));
       if (prev !== state.phase) {
         if (state.phase === 'question') PX.audio.start();
@@ -457,7 +462,7 @@ window.GAME = (function () {
 
     function renderQuestion(main, state) {
       main.innerHTML =
-        '<div class="card panel live">' +
+        '<div class="card panel live' + (state.question.image ? '' : ' no-media') + '">' +
           metaHtml(state, answeredPill(state)) +
           mediaHtml(state) +
           '<h2 class="qtext" dir="auto">' + esc(state.question.text || '') + '</h2>' +
