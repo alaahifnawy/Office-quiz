@@ -180,6 +180,10 @@ function beginTurn(room, turnIndex) {
   g.drawer = g.order[turnIndex];
   g.reveal = [];
   g.choices = pick3(g.used);
+  // The feed belongs to one turn only. Leaving the previous turn's «الكلمة كانت»
+  // line in place showed the last word to the guessers while they were guessing
+  // the next drawing.
+  g.feed = [];
   g.phase = 'choosing';
   g.startedAt = Date.now();
   g.deadline = g.startedAt + CHOOSE_MS;
@@ -348,7 +352,7 @@ function submit(room, pid, text) {
     if (g.drawer) {
       g.scores[g.drawer] = (g.scores[g.drawer] || 0) + Math.round(60 + 240 * (remaining / TURN_MS));
     }
-    g.feed.push({ name, text: g.word, correct: true, at: Date.now(), points: pts });
+    g.feed.push({ name, text: '', correct: true, at: Date.now(), points: pts });
     const others = Object.keys(room.participants).filter((x) => x !== g.drawer).length;
     if (g.solved.length >= Math.max(1, others)) finishTurn(room, 'all');
   } else if (mine && editDistance(mine, target) <= (target.length <= 5 ? 1 : 2)) {
