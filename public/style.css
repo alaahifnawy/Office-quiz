@@ -539,7 +539,7 @@ body.is-final .app{padding-top:6px}
   .opts.many .opt .letter{width:22px;height:22px;border-width:2px;font-size:11px}
   .opts.many .opt .pix{width:20px;height:20px}
   .opts.many .opt .pct{font-size:12px}
-  .panel.live.many .tv-in img{max-height:min(calc(100vh - 470px),620px)}
+  .panel.live.many .tv-in img{max-height:min(calc(100vh - 476px),620px)}
 }
 @media (min-width:1180px){
   .opts.many{grid-template-columns:repeat(7,minmax(0,1fr))}
@@ -556,4 +556,31 @@ body.is-final .app{padding-top:6px}
   .opts.many .opt{min-height:42px;padding:5px 7px;gap:6px;font-size:14px;border-width:3px}
   .opts.many .opt .letter{width:22px;height:22px;border-width:2px;font-size:11px}
   .opts.many .opt .pix{width:18px;height:18px}
+}
+/* ---------- every card the same width, and a name that never wraps ----------
+   In the compact vote grid each card is a small two-line block: the number and the
+   name on the first line, the percentage under it. The name is nowrap and the card
+   sizes to the longest name, so the green winner is exactly as wide as its
+   neighbours. The voter chips do not fit inside a compact card, so they are hidden
+   there; the count and the share carry the reveal. */
+.opts.many .opt .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@media (min-width:900px){
+  .opts.many{grid-auto-rows:1fr}
+  .opts.many .opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-rows:auto auto;column-gap:6px;align-items:center;
+    min-height:52px;padding:5px 8px;flex-wrap:nowrap}
+  .opts.many .opt .letter{grid-column:1;grid-row:1 / span 2}
+  .opts.many .opt .lbl{grid-column:2;grid-row:1;font-size:13.5px;line-height:1.2}
+  .opts.many .opt .pct{grid-column:2;grid-row:2;justify-self:start;font-size:11.5px;line-height:1.1}
+  .opts.many .opt .tick{grid-column:3;grid-row:1 / span 2}
+  .opts.many .opt .voters{display:none}
+}
+@media (max-width:899px){
+  .opts.many .opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-rows:auto auto;column-gap:6px;align-items:center;min-height:48px}
+  .opts.many .opt .letter{grid-column:1;grid-row:1 / span 2}
+  .opts.many .opt .lbl{grid-column:2;grid-row:1;font-size:13.5px;line-height:1.2}
+  .opts.many .opt .pct{grid-column:2;grid-row:2;justify-self:start;font-size:11px}
+  .opts.many .opt .tick{grid-column:3;grid-row:1 / span 2}
+  .opts.many .opt .voters{display:none}
 }
