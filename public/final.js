@@ -356,7 +356,8 @@ window.FINAL = (function () {
   ];
 
   function scene(state, host) {
-    var players = (state.leaderboard || []).slice(0, 3);
+    var jointN = Math.max(0, Math.min(3, Number(state.jointTopCount) || 0));
+    var players = (state.leaderboard || []).slice(0, jointN >= 2 ? jointN : 3);
     var asp = 1.6;
     try { asp = ((window.innerWidth || 320) / (window.innerHeight || 200)) || 1.6; } catch (e) {}
     var vb = { x: 0, y: 0, w: W, h: H };
@@ -405,11 +406,20 @@ window.FINAL = (function () {
     // the top three, small enough that the tower and the sky own the frame.
     // Each winner stands on a crate that rests on the platform at y=66; first
     // place is up on two crates, so his feet are 8 higher than the others.
-    var slots = [
-      { cx: 174, feet: PLAT - 16, crates: 2 },   // 1st, centre, up on two crates
-      { cx: 202, feet: PLAT - 8, crates: 1 },    // 2nd, right
-      { cx: 146, feet: PLAT - 8, crates: 1 }     // 3rd, left
-    ];
+    var slots;
+    if (jointN >= 2) {
+      // a level top: the joint winners share the crown, same height, side by side
+      var jxs = jointN === 2 ? [152, 196] : [128, 174, 220];
+      slots = jxs.map(function (cx) { return { cx: cx, feet: PLAT - 16, crates: 2 }; });
+    } else {
+      slots = [
+        { cx: 174, feet: PLAT - 16, crates: 2 },   // 1st, centre, up on two crates
+        { cx: 202, feet: PLAT - 8, crates: 1 },    // 2nd, right
+        { cx: 146, feet: PLAT - 8, crates: 1 }     // 3rd, left
+      ];
+    }
+    // a level top: the pigeon drops on the last joint winner, not on an empty third spot
+    gagTarget = jointN >= 2 ? { x: slots[jointN - 1].cx, y: slots[jointN - 1].feet - 18 } : null;
     var HS = 1;                            // sprite scale: 24x24 art, 24px on the roof
     var fs = 6.5, ph = 9;
     players.forEach(function (p, i) {
@@ -446,6 +456,7 @@ window.FINAL = (function () {
   var groups = { laundry: [], perched: [], troupe: [] };
   var TROUPE_N = 20, birdPos = [], TROUPE_BEATS = 8, TROUPE_S = 1.2;
   var gagStart = 0, gagRefs = null;
+  var gagTarget = null;   // where the pigeon drops when the top is level
   var FIN_BPM = 118;          // fallback tempo when there is no analyser
   var FIN_HOP_EVERY = 4;
 
@@ -573,7 +584,7 @@ window.FINAL = (function () {
     var show = function (el, on) { if (el) el.style.display = on ? '' : 'none'; };
     var at = function (el, x, y) { if (el) el.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')'); };
     // bird
-    var TX = 146, TY = PLAT - 26;   // third place: centre x, the crown of his head
+    var TX = gagTarget ? gagTarget.x : 146, TY = gagTarget ? gagTarget.y : PLAT - 26;   // third place, or a joint winner when the top is level
     if (t < 0.4 || t > 4.8) { show(g.flyer, false); }
     else {
       show(g.flyer, true);

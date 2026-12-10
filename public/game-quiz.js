@@ -651,6 +651,25 @@ window.GAME = (function () {
         if (voteRound) return p.points + ' ' + t('votesLabel');
         return state.scoredQuestions ? p.points + '/' + state.scoredQuestions : p.answered;
       };
+      var totalVotes = 0;
+      lb.forEach(function (p) { totalVotes += (p.points || 0); });
+      var jointNames = (voteRound && jt.tied) ? lb.filter(function (p) { return p.points === jt.top; }) : [];
+      var jointTie = jointNames.length > 1;
+      var pctOf = function (v) { return totalVotes ? Math.round(v * 100 / totalVotes) : 0; };
+      var listHtml = jointTie
+        ? '<div class="joint-row">' + jointNames.map(function (p) {
+            return '<div class="joint-card"><span class="rank">1</span>' + PX.avatarFor(p.avatar || p.name) +
+              '<span class="name" dir="auto">' + esc(p.name) + '</span>' +
+              '<span class="score">' + p.points + ' ' + t('votesLabel') + ' \u00b7 ' + pctOf(p.points) + '%</span></div>';
+          }).join('') + '</div>'
+        : (lb.length ? '<ul class="lb">' + lb.slice(0, voteRound ? 10 : 20).map(function (p, i) {
+            var joint = voteRound && jt.tied && p.points === jt.top;
+            return '<li' + (i === 0 ? ' class="first"' : '') + (joint ? ' joint' : '') + '>' +
+              '<span class="rank">' + (joint ? 1 : (i + 1)) + '</span>' +
+              PX.avatarFor(p.avatar || p.name) +
+              '<span class="name" dir="auto">' + esc(p.name) + '</span>' +
+              '<span class="score">' + scoreOf(p) + '</span></li>';
+          }).join('') + '</ul>' : '<p class="sub">' + esc(t('nobody')) + '</p>');
       // the room keeps polling: do not rebuild the scene (and restart its music) on every tick
       var sig = state.phase + '|' + (voteRound ? 'v' : 'p') + '|' + lb.map(function (p) { return p.name + ':' + p.points; }).join(',');
       if (sig === endSig && main.querySelector('.fin-svg')) return;
@@ -660,22 +679,15 @@ window.GAME = (function () {
         '<div class="fin-stage">' +
           '<div id="finScene" class="fin-host"></div>' +
           '<div class="fin-hud">' +
-            '<div class="fin-float card">' +
+            '<div class="fin-float card' + (jointTie ? ' jointwide' : '') + '">' +
               '<h2 class="h1">' + esc(t(voteRound ? 'voteResult' : 'leaderboard')) + '</h2>' +
-              (lb.length ? '<ul class="lb">' + lb.slice(0, voteRound ? 10 : 20).map(function (p, i) {
-                var joint = voteRound && jt.tied && p.points === jt.top;
-                return '<li' + (i === 0 ? ' class="first"' : '') + (joint ? ' joint' : '') + '>' +
-                  '<span class="rank">' + (joint ? 1 : (i + 1)) + '</span>' +
-                  PX.avatarFor(p.avatar || p.name) +
-                  '<span class="name" dir="auto">' + esc(p.name) + '</span>' +
-                  '<span class="score">' + scoreOf(p) + '</span></li>';
-              }).join('') + '</ul>' : '<p class="sub">' + esc(t('nobody')) + '</p>') +
+              listHtml +
               '<button class="btn primary block" id="resetBtn">' + esc(t('newRound')) + '</button>' +
             '</div>' +
           '</div>' +
         '</div>';
       var finEl = document.getElementById('finScene');
-      if (finEl && window.FINAL) FINAL.mount(finEl, voteRound ? Object.assign({}, state, { leaderboard: lb }) : state);
+      if (finEl && window.FINAL) FINAL.mount(finEl, voteRound ? Object.assign({}, state, { leaderboard: lb, jointTopCount: jointTie ? jointNames.length : 0 }) : state);
       document.getElementById('resetBtn').addEventListener('click', function () { hostAction('reset'); });
     }
   }

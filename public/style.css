@@ -499,3 +499,16 @@ body.is-final .app{padding-top:6px}
 .lb li.joint{background:#DFF3E6;border-color:var(--green)}
 .lb li.joint .rank{background:var(--green);color:#fff}
 .lb li.joint .name{font-weight:900}
+
+/* a level top in a vote: the joint winners share one green row, same count and share */
+.joint-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;margin:6px 0 10px}
+/* a level top needs room for the joint winners to sit side by side */
+.fin-float.jointwide{min-width:min(380px,52vw)}
+.fin-float.jointwide .joint-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.joint-card{display:flex;flex-direction:column;align-items:center;gap:2px;background:#DFF3E6;
+  border:3px solid var(--green);box-shadow:2px 2px 0 var(--ink);border-radius:6px;
+  padding:5px 6px;font-weight:800;color:var(--ink);text-align:center;min-width:0}
+.joint-card .rank{background:var(--green);color:#fff;border-radius:4px;padding:0 5px;font-size:12px;font-weight:900}
+.joint-card .name{font-size:13px;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+.joint-card .score{font-size:11.5px;white-space:nowrap;line-height:1.15}
+.joint-card .pix{width:26px;height:26px}
