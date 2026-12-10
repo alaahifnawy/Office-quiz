@@ -16,7 +16,7 @@ window.GAME = (function () {
     { text: 'مين أكتر حد دمه خفيف؟', image: '/art/vote/03.jpg' },
     { text: 'مين أكتر حد مش بيهمه حد؟', image: '/art/vote/04.jpg' },
     { text: 'أكتر واحد بياخد بريك؟', image: '/art/vote/05.jpg' },
-    { text: 'مين أكتر واحد بيشرب شاي أو قهوة طول اليوم', image: '/art/vote/06.jpg' },
+    { text: 'مين أكتر واحد بيشرب شاي أو قهوة طول اليوم', image: '/art/vote/meme-q7.jpg' },
     { text: 'أكتر حد جدع في الشركة؟', image: '/art/vote/07.jpg' },
     { text: 'أكتر واحد بيسرح في الميتينج؟', image: '/art/vote/08.jpg' },
     // The salary question is the joke: one option, so the whole room lands on it.
