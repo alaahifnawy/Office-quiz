@@ -401,3 +401,40 @@ body.is-final .app{padding-top:6px}
   .panel.reveal .qtext{font-size:21px}
   .panel.reveal .opt{padding:9px 12px;font-size:16px}
 }
+
+/* ---------- home: two games ---------- */
+.game-picker{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+@media (max-width:600px){ .game-picker{grid-template-columns:1fr} }
+.game-card{border:4px solid var(--ink);background:var(--cream);box-shadow:var(--sh-sm);padding:14px;text-align:center}
+.game-art{font-size:0;line-height:0;margin-bottom:6px}
+.game-art svg{width:44px;height:44px}
+.game-sub{font-size:13px;line-height:1.5;opacity:.85;margin:6px 0 12px}
+
+/* ---------- drawing game ---------- */
+.draw-frame{border:5px solid var(--ink);background:#FBF3E4;box-shadow:var(--sh-sm);margin:10px 0;line-height:0}
+.draw-canvas{display:block;width:100%;aspect-ratio:4/3;background:#FBF3E4;touch-action:none;cursor:crosshair}
+.word-slots{font-size:clamp(18px,2.2vw,26px);font-weight:800;letter-spacing:.16em;text-align:center;margin:8px 0;color:var(--purple)}
+.word-slots.mine{color:var(--ink)}
+.word-choices{display:grid;gap:10px;margin-top:12px}
+.word-choice{font-size:clamp(20px,2.4vw,28px);padding:16px 10px}
+.word-big{font-size:clamp(28px,4vw,44px);margin:4px 0 12px;color:var(--purple)}
+.draw-big{font-size:0;line-height:0}
+.draw-big svg{width:72px;height:72px}
+.draw-center{max-width:620px;margin:0 auto}
+.draw-feed{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:14px}
+.draw-feed li{padding:4px 8px;border-radius:6px;background:rgba(107,75,168,.08)}
+.draw-feed li.ok{background:rgba(79,164,106,.18);font-weight:700}
+.draw-feed li.sys{background:none;opacity:.75;font-style:italic}
+.chip-score{margin-inline-start:6px;font-weight:800;opacity:.8}
+.guess-row{display:flex;gap:8px;margin-top:10px}
+.panel.draw-live .tbar{margin-bottom:6px}
+
+/* host lobby: fill the laptop screen instead of a strip at the top */
+.panel.lobby-fill{min-height:min(60vh,500px);display:flex;flex-direction:column;justify-content:center}
+@media (max-width:560px){.panel.lobby-fill{min-height:0}}
+
+/* host choosing / turn-end: centre the card in the laptop viewport */
+.panel.draw-center{min-height:min(58vh,480px);display:flex;flex-direction:column;justify-content:center;align-items:center}
+@media (max-width:560px){.panel.draw-center{min-height:0}}
+.panel.draw-center .tbar{width:100%;align-self:stretch;margin:6px 0 10px}
+.panel.draw-center .row{justify-content:center}

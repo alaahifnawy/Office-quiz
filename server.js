@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const QRCode = require('qrcode');
 
-const GAMES = { quiz: require('./games/quiz') };
+const GAMES = { quiz: require('./games/quiz'), draw: require('./games/draw') };
 const DEFAULT_GAME = 'quiz';
 
 const PORT = Number(process.env.PORT || 3111);
@@ -37,9 +37,14 @@ const timers = new Map();
 const clients = new Map();
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function newCode() {
+// Codes are namespaced per game: a quiz room code starts with Q, a drawing room
+// code starts with D. The two games therefore never share a code, and the code
+// itself says which game it belongs to.
+const CODE_PREFIX = { quiz: 'Q', draw: 'D' };
+function newCode(game) {
   let c;
-  do { c = Array.from({ length: 6 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join(''); }
+  const prefix = CODE_PREFIX[game] || '';
+  do { c = prefix + Array.from({ length: 6 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join(''); }
   while (db.rooms[c]);
   return c;
 }
@@ -77,7 +82,8 @@ function clearRoomTimer(code) {
 function armTimer(room) {
   clearRoomTimer(room.code);
   const g = room.g;
-  if (g.phase !== 'question' || !g.deadline) return;
+  if (!g.deadline) return;
+  if (!gameOf(room).onDeadline) return;
   const ms = Math.max(0, g.deadline - Date.now());
   const handle = setTimeout(() => {
     const game = gameOf(room);
@@ -96,7 +102,7 @@ const MIME = {
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
-  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg',
+  '.zip': 'application/zip', '.mp3': 'audio/mpeg', '.txt': 'text/plain; charset=utf-8',
 };
 
 function send(res, status, body, headers) {
@@ -146,8 +152,8 @@ const server = http.createServer(async (req, res) => {
     if (pathname.startsWith('/api/')) {
       if (req.method === 'POST' && pathname === '/api/room') {
         const body = JSON.parse((await readBody(req, 20000)) || '{}');
-        const code = newCode();
         const gameId = GAMES[body.game] ? body.game : DEFAULT_GAME;
+        const code = newCode(gameId);
         const game = GAMES[gameId];
         const room = {
           code,
@@ -189,7 +195,7 @@ const server = http.createServer(async (req, res) => {
 
         if (req.method === 'GET' && !action) {
           return sendJson(res, 200, {
-            code: room.code, game: room.game, title: room.g.quiz ? room.g.quiz.title : '',
+            code: room.code, game: room.game, title: room.g.quiz ? room.g.quiz.title : (room.g.title || ''),
             phase: room.g.phase, total: (room.g.quiz && room.g.quiz.questions.length) || 0,
             playerCount: Object.keys(room.participants).length,
           });
@@ -243,6 +249,20 @@ const server = http.createServer(async (req, res) => {
           save();
           broadcast(room.code);
           return sendJson(res, 200, result);
+        }
+
+        // Player actions: things a player other than the host must be able to do
+        // (the drawer picking a word, sending canvas strokes). Each game checks
+        // who is allowed inside its own handler.
+        if (req.method === 'POST' && action && game.playerActions && game.playerActions[action]) {
+          const body = JSON.parse((await readBody(req, 400000)) || '{}');
+          const result = game.playerActions[action](room, body) || {};
+          if (result.error) return sendJson(res, result.error === 'closed' ? 409 : 400, result);
+          room.updatedAt = Date.now();
+          save();
+          armTimer(room);
+          broadcast(room.code);
+          return sendJson(res, 200, { ok: true, phase: room.g.phase });
         }
 
         // Host actions are delegated to the game module.

@@ -3,7 +3,7 @@ window.CORE = (function () {
   'use strict';
 
   var STR = {
-    appName: { ar: 'كويز المكتب', en: 'Office Quiz' },
+    appName: { ar: 'ألعاب المكتب', en: 'Office games' },
     tagline: {
       ar: 'ارفع صورة وسؤال، حط الاختيارات، والمكتب يصوّت. المؤقت بيعد، والنتيجة مش بتظهر غير لما إنت تضغط.',
       en: 'Put up an image and a question, set the options, and the room votes. The clock runs, and results show only when you press the button.'
@@ -85,6 +85,13 @@ window.CORE = (function () {
     waitingPlayers: { ar: 'مستنيين الناس تدخل', en: 'Waiting for players' },
     lobby: { ar: 'الاستعداد', en: 'Lobby' },
     newGame: { ar: 'لعبة جديدة', en: 'New game' },
+    quizName: { ar: 'كويز المكتب', en: 'Office quiz' },
+    quizDesc: { ar: 'ارفع صورة وسؤال، حط الاختيارات، والروم يصوّت. المؤقت بيعد والنتيجة على ضغطتك.', en: 'Upload an image and a question, set the options, and the room votes. The clock runs, results on your press.' },
+    drawName: { ar: 'ارسم وخمّن', en: 'Draw and guess' },
+    drawDesc: { ar: 'اللي عليه الدور يختار كلمة من تلاتة ويرسمها، والباقي يخمنوا. اللي يخمن بدري ياخد نقط أكتر.', en: 'The drawer picks one of three words and draws it, everyone else guesses. Earlier guesses score more.' },
+    pickGame: { ar: 'اختار اللعبة', en: 'Pick a game' },
+    startGame: { ar: 'أنشئ غرفة', en: 'Create a room' },
+    orJoin: { ar: 'أو ادخل بكود', en: 'or join with a code' },
     endConfirm: { ar: 'إنهاء الكويز وإظهار الترتيب؟', en: 'End the quiz and show the leaderboard?' },
   };
 
@@ -323,10 +330,23 @@ window.CORE = (function () {
         '<div class="hero-art">' + PX.art.ghost + PX.art.star + PX.art.spark + '</div>' +
         '<h1 class="h1">' + esc(t('appName')) + '</h1>' +
         '<p class="sub">' + esc(t('tagline')) + '</p>' +
-        '<button class="btn primary block" id="hostBtn">' + esc(t('hostBtn')) + '</button>' +
-        '<div class="divider">' + esc(t('or')) + '</div>' +
+        '<div class="game-picker">' +
+          '<div class="game-card">' +
+            '<div class="game-art">' + PX.art.dice + '</div>' +
+            '<h2 class="h2">' + esc(t('quizName')) + '</h2>' +
+            '<p class="game-sub">' + esc(t('quizDesc')) + '</p>' +
+            '<button class="btn primary block" id="hostQuiz">' + esc(t('startGame')) + '</button>' +
+          '</div>' +
+          '<div class="game-card">' +
+            '<div class="game-art">' + PX.art.star + PX.art.spark + '</div>' +
+            '<h2 class="h2">' + esc(t('drawName')) + '</h2>' +
+            '<p class="game-sub">' + esc(t('drawDesc')) + '</p>' +
+            '<button class="btn primary block" id="hostDraw">' + esc(t('startGame')) + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="divider">' + esc(t('orJoin')) + '</div>' +
         '<div class="join-box">' +
-          '<input id="codeIn" inputmode="latin" autocapitalize="characters" maxlength="6" placeholder="ABC123">' +
+          '<input id="codeIn" inputmode="latin" autocapitalize="characters" maxlength="8" placeholder="XXXXXX">' +
           '<button class="btn" id="joinBtn">' + esc(t('joinBtn')) + '</button>' +
         '</div>' +
         '<div class="err" id="err"></div>' +
@@ -348,19 +368,20 @@ window.CORE = (function () {
       PX.audio.unlock();
       location.href = '/r/' + c;
     }
-    document.getElementById('hostBtn').addEventListener('click', function () {
+    function hostGame(game, btn) {
       PX.audio.unlock();
       PX.audio.tap();
-      var btn = document.getElementById('hostBtn');
       btn.disabled = true;
-      api('/api/room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+      api('/api/room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ game: game }) })
         .then(function (d) {
           if (!d.code) throw new Error('no code');
           store.set('token.' + d.code, d.hostToken);
           location.href = '/host/' + d.code + '?t=' + d.hostToken;
         })
         .catch(function () { btn.disabled = false; document.getElementById('err').textContent = t('saveFailed'); });
-    });
+    }
+    document.getElementById('hostQuiz').addEventListener('click', function () { hostGame('quiz', this); });
+    document.getElementById('hostDraw').addEventListener('click', function () { hostGame('draw', this); });
   }
 
   function boot() {
@@ -371,9 +392,22 @@ window.CORE = (function () {
       document.removeEventListener('pointerdown', once);
     });
     var parts = location.pathname.split('/').filter(Boolean);
-    if (parts[0] === 'r' && parts[1]) GAME.mountPlayer(root, parts[1].toUpperCase());
-    else if (parts[0] === 'host' && parts[1]) GAME.mountHost(root, parts[1].toUpperCase());
-    else landing(root);
+    if ((parts[0] === 'r' || parts[0] === 'host') && parts[1]) {
+      var code = parts[1].toUpperCase();
+      // Which game this code belongs to comes from the server, never from the
+      // URL, so a drawing code can never open the quiz and the other way round.
+      api('/api/room/' + code).then(function (d) {
+        var mod = d && d.game === 'draw' ? window.GAME_DRAW : window.GAME;
+        if (!d || !d.code) {
+          root.innerHTML = topbar('', '') + '<div class="card panel center"><h1 class="h1">' + esc(t('roomNotFound')) + '</h1></div>';
+          return;
+        }
+        if (parts[0] === 'r') mod.mountPlayer(root, code);
+        else mod.mountHost(root, code);
+      }, function () {
+        root.innerHTML = topbar('', '') + '<div class="card panel center"><h1 class="h1">' + esc(t('roomNotFound')) + '</h1></div>';
+      });
+    } else landing(root);
   }
 
   return {
