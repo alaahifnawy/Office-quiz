@@ -25,7 +25,7 @@ window.GAME = (function () {
     // These five have no picture yet: the round plays them with the question text only,
     // and a picture can be dropped in later without touching anything else.
     { text: 'مين ابن الشركة؟', image: null },
-    { text: 'مين أكتر واحد بيسأل بعد الميتينج بيخلص؟', image: null },
+    { text: 'مين أكتر واحد بيسأل بعد الميتينج بيخلص؟', image: '/art/vote/meme-q2.jpg' },
     { text: 'مين أكتر واحد بيعمل نفسه فاهم ويقول أيوة تمام؟', image: null },
     { text: 'مين أكتر واحد بيجيب حلويات للفريق؟', image: null },
     { text: 'مين أكتر حد فاشونيستا في نفسه؟', image: null },
@@ -122,6 +122,14 @@ window.GAME = (function () {
   function optsClass(state) { return 'opts' + (optsMany(state) ? ' many' : ''); }
 
   function isWinner(id, state) { return (state.winners || []).indexOf(id) !== -1; }
+
+  // In a vote the top count can be shared: everybody on it is a joint winner, shown
+  // green at the same level, with the same count and percentage. No tiebreak.
+  function jointTop(rows) {
+    if (!rows || !rows.length) return { top: 0, tied: false };
+    var top = rows[0].points;
+    return { top: top, tied: rows.filter(function (r) { return r.points === top; }).length > 1 };
+  }
 
   function winnerText(state) {
     var ids = state.winners || [];
@@ -638,6 +646,7 @@ window.GAME = (function () {
       var lb = voteRound
         ? (state.voteTally || []).map(function (v) { return { name: v.name, avatar: null, points: v.votes }; })
         : (state.leaderboard || []);
+      var jt = voteRound ? jointTop(lb) : { tied: false, top: 0 };
       var scoreOf = function (p) {
         if (voteRound) return p.points + ' ' + t('votesLabel');
         return state.scoredQuestions ? p.points + '/' + state.scoredQuestions : p.answered;
@@ -654,7 +663,9 @@ window.GAME = (function () {
             '<div class="fin-float card">' +
               '<h2 class="h1">' + esc(t(voteRound ? 'voteResult' : 'leaderboard')) + '</h2>' +
               (lb.length ? '<ul class="lb">' + lb.slice(0, voteRound ? 10 : 20).map(function (p, i) {
-                return '<li' + (i === 0 ? ' class="first"' : '') + '><span class="rank">' + (i + 1) + '</span>' +
+                var joint = voteRound && jt.tied && p.points === jt.top;
+                return '<li' + (i === 0 ? ' class="first"' : '') + (joint ? ' joint' : '') + '>' +
+                  '<span class="rank">' + (joint ? 1 : (i + 1)) + '</span>' +
                   PX.avatarFor(p.avatar || p.name) +
                   '<span class="name" dir="auto">' + esc(p.name) + '</span>' +
                   '<span class="score">' + scoreOf(p) + '</span></li>';
@@ -877,6 +888,7 @@ window.GAME = (function () {
       var lb = voteRound
         ? (state.voteTally || []).map(function (v) { return { name: v.name, avatar: null, points: v.votes }; })
         : (state.leaderboard || []);
+      var jt = voteRound ? jointTop(lb) : { tied: false, top: 0 };
       var scoreOf = function (p) {
         if (voteRound) return p.points + ' ' + t('votesLabel');
         return state.scoredQuestions ? p.points + '/' + state.scoredQuestions : p.answered;
@@ -899,7 +911,9 @@ window.GAME = (function () {
             (lb.length ? '<div class="fin-float card"><h3 class="h1">' + esc(t(voteRound ? 'voteResult' : 'leaderboard')) + '</h3>' +
               '<ul class="lb">' +
               lb.slice(0, voteRound ? 10 : 8).map(function (p, i) {
-                return '<li' + (i === 0 ? ' class="first"' : '') + '><span class="rank">' + (i + 1) + '</span>' +
+                var joint = voteRound && jt.tied && p.points === jt.top;
+                return '<li' + (i === 0 ? ' class="first"' : '') + (joint ? ' joint' : '') + '>' +
+                  '<span class="rank">' + (joint ? 1 : (i + 1)) + '</span>' +
                   PX.avatarFor(p.avatar || p.name) +
                   '<span class="name" dir="auto">' + esc(p.name) + '</span>' +
                   '<span class="score">' + scoreOf(p) + '</span></li>';

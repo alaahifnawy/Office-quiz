@@ -495,3 +495,7 @@ body.is-final .app{padding-top:6px}
 .opt.pickable{cursor:pointer}
 .opt.pickable:hover{background:var(--lilac);border-color:var(--purple)}
 .lobby-row.host-seat{margin-top:6px;border-top:3px dashed var(--lilac);padding-top:10px}
+/* a vote can end level: every name on the top count is shown green, at the same level */
+.lb li.joint{background:#DFF3E6;border-color:var(--green)}
+.lb li.joint .rank{background:var(--green);color:#fff}
+.lb li.joint .name{font-weight:900}
