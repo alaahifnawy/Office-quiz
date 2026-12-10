@@ -408,7 +408,9 @@ function publicState(room, viewer) {
   });
   const iAmDrawer = !!(myId && myId === g.drawer);
   const solvedMe = !!(myId && g.solved.indexOf(myId) >= 0);
-  const showWord = isHost || iAmDrawer || solvedMe || g.phase === 'turnEnd' || g.phase === 'ended';
+  // The host screen is often on a projector, so the host is a spectator here: only the
+  // drawer and the players who already solved see the word, everyone else gets the mask.
+  const showWord = iAmDrawer || solvedMe || g.phase === 'turnEnd' || g.phase === 'ended';
   const msLeft = g.deadline ? Math.max(0, g.deadline - Date.now()) : 0;
   const shown = g.phase === 'drawing' ? (g.reveal || []).slice(0, hintsFor(msLeft)) : [];
   const state = {
@@ -432,7 +434,7 @@ function publicState(room, viewer) {
     wordLen: g.word ? g.word.length : 0,
     choices: iAmDrawer && g.phase === 'choosing' ? g.choices : null,
     strokes: g.strokes,
-    feed: g.feed.filter((f) => !f.to || f.to === myId || isHost).slice(-40),
+    feed: g.feed.filter((f) => !f.to || f.to === myId).slice(-40),
     solvedCount: g.solved.length,
     participants: participants,
     // Same ranking rule as the quiz, ranked here on the server so the host and every

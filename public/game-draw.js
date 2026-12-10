@@ -167,7 +167,7 @@ window.GAME_DRAW = (function () {
         '<span class="spacer"></span>' +
         '<span class="timer-chip">' + PX.art.clock + '<b id="digits">' + secsLeft(state) + '</b><span class="unit">' + esc(t('sec')) + '</span></span></div>' +
         '<div class="tbar"><i id="tfill"></i></div>' +
-        '<div class="word-slots" dir="auto">' + esc(state.word || '') + '</div>' +
+        '<div class="word-slots" dir="auto">' + esc(state.word || state.mask || '') + '</div>' +
         canvasBlock() +
         '<div class="row actions"><button class="btn primary grow" id="skipBtn">' + esc('خلّص الدور') + '</button>' +
         '<button class="btn danger" id="endBtn">' + esc(t('endQuiz')) + '</button></div>' +
